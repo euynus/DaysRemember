@@ -91,10 +91,10 @@ App 内「我的 › 关于」的「隐私政策」「帮助与反馈」打开�
 内置照片、手记、极简、双栏四款排版模板，一键导出 3:4 竖版纪念卡片，方便保存到相册或分享给重要的人。个人笔记默认隐藏，仅在你勾选时才会展示在卡片上。
 
 【iCloud 同步与备份】
-日子、分类与照片可通过你个人的 iCloud 在多台设备间私密同步，也可以选择仅保存在本机。误删的日子会在「最近删除」中保留 30 天；多设备修改同一日子产生冲突时，被替换的版本也会在「同步保留版本」中留存 30 天，随时可以恢复。同时支持导出完整备份文件，换机迁移更安心。
+日子、分类与照片可通过你个人的 iCloud 在多台设备间私密同步，也可以在这台设备上关闭同步。误删的日子会在「最近删除」中保留 30 天；多设备修改同一日子产生冲突时，被替换的版本也会在「同步保留版本」中留存 30 天，随时可以恢复。同时支持导出完整备份文件，换机迁移更安心。
 
 【隐私承诺】
-不收集任何数据。你的日子、照片与设置只保存在你的设备上（开启同步时保存在你个人的 iCloud 私有空间中），绝不经过任何第三方服务器，开发者也无法访问。无需注册账号，无广告，无追踪，无第三方 SDK。
+不收集任何数据。开发者无法访问你的日子、照片或设置。iOS 的 iCloud 设备备份由你单独管理。如果你允许备份时光，本机数据可能包含在备份中。无需注册账号，无广告，无追踪，无第三方 SDK。
 
 支持简体中文、繁體中文和 English，可在「我的 › 语言」中随时切换。倒数计算与提醒时间均自动跟随设备当前时区。
 ```
@@ -158,10 +158,10 @@ App 内「我的 › 关于」的「隐私政策」「帮助与反馈」打开�
 內建照片、手記、極簡、雙欄四款排版範本，一鍵匯出 3:4 直式紀念卡片，方便儲存到相簿或分享給重要的人。個人筆記預設隱藏，僅在你勾選時才會顯示在卡片上。
 
 【iCloud 同步與備份】
-日子、分類與照片可透過你個人的 iCloud 在多台裝置間私密同步，也可以選擇僅儲存在本機。誤刪的日子會在「最近刪除」中保留 30 天；多裝置修改同一日子產生衝突時，被取代的版本也會在「同步保留版本」中留存 30 天，隨時可以還原。同時支援匯出完整備份檔案，換機轉移更安心。
+日子、分類與照片可透過你個人的 iCloud 在多台裝置間私密同步，也可以在這台裝置上關閉同步。誤刪的日子會在「最近刪除」中保留 30 天；多裝置修改同一日子產生衝突時，被取代的版本也會在「同步保留版本」中留存 30 天，隨時可以還原。同時支援匯出完整備份檔案，換機轉移更安心。
 
 【隱私承諾】
-不收集任何資料。你的日子、照片與設定只儲存在你的裝置上（開啟同步時儲存在你個人的 iCloud 私有空間中），絕不經過任何第三方伺服器，開發者也無法存取。無需註冊帳號，無廣告，無追蹤，無第三方 SDK。
+不收集任何資料。開發者無法存取你的日子、照片或設定。iOS 的 iCloud 裝置備份由你單獨管理。如果你允許備份時光，本機資料可能包含在備份中。無需註冊帳號，無廣告，無追蹤，無第三方 SDK。
 
 支援簡體中文、繁體中文和 English，可在「我的 › 語言」中隨時切換。倒數計算與提醒時間均自動跟隨裝置目前時區。
 ```
@@ -225,10 +225,10 @@ SHARE CARDS
 Turn any day into a clean 3:4 portrait card with Photo, Journal, Minimal, or Split templates to save to Photos or share. Personal notes stay private by default unless you choose to include them.
 
 ICLOUD SYNC AND BACKUPS
-Sync your days, categories, and photos privately across your devices through your own iCloud account, or keep everything on this device only. Deleted days stay in Recently Deleted for 30 days, and if two devices edit the same day, the replaced version is preserved in Saved Sync Versions for 30 days so either can be restored. You can also export a complete backup file for easy device migration.
+Sync your days, categories, and photos privately across your devices through your own iCloud account, or turn sync off on this device. Deleted days stay in Recently Deleted for 30 days, and if two devices edit the same day, the replaced version is preserved in Saved Sync Versions for 30 days so either can be restored. You can also export a complete backup file for easy device migration.
 
 PRIVACY PROMISE
-No data collected. Your days, photos, and settings live on your devices—and in your private iCloud storage if you turn on sync—and never reach the developer. No accounts, no ads, no tracking, and no third-party SDKs.
+No data collected. The developer cannot access your days, photos, or settings. You control iCloud device backup separately in iOS Settings. If you allow iOS to back up Days Remember, the backup may include its local data. No accounts, no ads, no tracking, and no third-party SDKs.
 
 Available in English, Simplified Chinese, and Traditional Chinese; switch anytime in Me › Language. Countdowns and reminders automatically follow your device’s time zone.
 ```
@@ -237,7 +237,7 @@ Available in English, Simplified Chinese, and Traditional Chinese; switch anytim
 
 - **是否收集数据**：否。App 不收集任何数据。
 - **追踪**：无（`NSPrivacyTracking = false`，无追踪域名）。
-- **数据存储**：日子 / 分类保存在设备（App Group 的 `UserDefaults` 与照片文件）和用户自己的 iCloud 私有数据库（CloudKit，照片为 `CKAsset`）；提醒设置通过用户自己的 iCloud 键值存储（`NSUbiquitousKeyValueStore`）同步。
+- **数据存储**：日子 / 分类保存在设备（App Group 的 `UserDefaults` 与照片文件）和用户自己的 iCloud 私有数据库（CloudKit，照片为 `CKAsset`）；提醒设置通过用户自己的 iCloud 键值存储（`NSUbiquitousKeyValueStore`）同步。iOS 按用户的 iCloud 设备备份设置单独备份本机数据。
 - **隐私清单**：App 与 Widget 的 `PrivacyInfo.xcprivacy` 均声明 `NSPrivacyAccessedAPICategoryUserDefaults`（原因 `CA92.1`、App Group `1C8F.1`）与 `NSPrivacyAccessedAPICategoryFileTimestamp`（原因 `C617.1`，检查容器内的照片文件）。
 - **出口合规**：`ITSAppUsesNonExemptEncryption = false`。
 

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>隐私政策 – 时光</title>
-  <meta name="description" content="时光（Days Remember）不向开发者发送你的数据：日子只保存在你的设备上，或你选择同步时你自己的 iCloud 中。">
+  <meta name="description" content="时光不向开发者发送你的数据。了解如何分别管理应用内同步与 iOS 的 iCloud 设备备份。">
   <meta name="theme-color" content="#F6F6F3">
   <link rel="canonical" href="https://days.gooday.dev/privacy/">
   <link rel="alternate" hreflang="zh-Hans" href="https://days.gooday.dev/privacy/">
@@ -15,7 +15,7 @@
   <meta property="og:site_name" content="时光 · Days Remember">
   <meta property="og:locale" content="zh_CN">
   <meta property="og:title" content="隐私政策 – 时光">
-  <meta property="og:description" content="时光（Days Remember）不向开发者发送你的数据：日子只保存在你的设备上，或你选择同步时你自己的 iCloud 中。">
+  <meta property="og:description" content="时光不向开发者发送你的数据。了解如何分别管理应用内同步与 iOS 的 iCloud 设备备份。">
   <meta property="og:url" content="https://days.gooday.dev/privacy/">
   <meta property="og:image" content="https://days.gooday.dev/assets/og/zh-Hans.jpg">
   <meta property="og:image:width" content="1200">
@@ -53,20 +53,21 @@
 
       <article>
         <h2>时光隐私政策</h2>
-        <p class="meta">生效日期：2026 年 10 月 24 日</p>
+        <p class="meta">生效日期：2026 年 11 月 27 日</p>
         <p>时光（Days Remember）是一款纪念日与倒数 App。本政策说明 App 会处理哪些数据、存放在哪里，以及你如何控制和删除它们。我们不出售任何个人信息。</p>
         <h3>App 不向开发者发送数据</h3>
-        <p>时光没有账号，没有自己的服务器，不含广告、统计分析或追踪代码，也没有接入任何第三方 SDK。你在 App 中记录的内容只保存在你的设备上，以及你选择同步时你自己的 iCloud 中，开发者收不到，也无法读取。</p>
+        <p>时光没有账号，没有自己的服务器，不含广告、统计分析或追踪代码，也没有接入任何第三方 SDK。开发者收不到你在 App 中记录的内容，也无法读取。</p>
         <h3>你的数据存放在哪里</h3>
         <ul>
           <li>日子、分类、笔记、地点和照片保存在你的 iPhone 上，时光和它的小组件都从这里读取。</li>
-          <li>首次使用时，时光会先说明同步的内容，再请你选择「使用 iCloud 同步」或「仅本机使用」。选择同步后，这些内容通过 Apple 的 CloudKit 保存到你自己 iCloud 账户的私有数据库，提醒设置通过 iCloud 键值存储同步。它们由 Apple 按照 Apple 的隐私政策存储和传输，开发者无法访问。选择「仅本机使用」，这些内容不会上传到 iCloud。</li>
+          <li>首次使用时，时光会先说明同步的内容，再请你选择「使用 iCloud 同步」或「仅本机使用」。选择同步后，这些内容通过 Apple 的 CloudKit 保存到你自己 iCloud 账户的私有数据库，提醒设置通过 iCloud 键值存储同步。它们由 Apple 按照 Apple 的隐私政策存储和传输，开发者无法访问。选择「仅本机使用」会关闭时光的跨设备同步。</li>
           <li>开启同步时，你的其他设备有更改后，Apple 的推送通知服务会通知这台设备去 iCloud 读取。这类推送由 Apple 处理，不包含你的日子，也不会显示为通知。</li>
           <li>你可以随时在「我的 › 数据与同步」中开启或关闭 iCloud 同步。关闭后，这台设备不再与 iCloud 同步，并删除它为同步保存在本机的记录；iCloud 中已有的数据会保留，直到你删除它。</li>
+          <li>iOS 的 iCloud 设备备份由你单独管理。如果你允许备份时光，本机数据可能包含在备份中。你可以在 iOS「设置」中选择要备份的 App。</li>
           <li>你导出的备份文件保存在你选择的位置。备份文件没有加密，请放在可信的地方。</li>
         </ul>
         <h3>设备上的副本与保留期限</h3>
-        <p>为了让你能恢复误删或被替换的内容，时光会在设备上保留以下副本。它们都不上传到 iCloud：</p>
+        <p>为了让你能恢复误删或被替换的内容，时光会在设备上保留以下副本。这些副本不参与时光的跨设备同步。iOS 可能按你的设备备份设置备份其中的数据。</p>
         <ul>
           <li><strong>最近删除</strong>：删除的日子连同照片保留 30 天，到期自动清除；你也可以提前永久删除。</li>
           <li><strong>同步保留版本</strong>：同步时被替换的版本保留 30 天，到期自动清除；你也可以提前舍弃。</li>
@@ -92,7 +93,7 @@
         <h3>删除数据</h3>
         <ul>
           <li>在 App 中删除一个日子：开启同步时，它也会从你的 iCloud 和其他开启同步的设备上删除。每台设备都会在本机的「最近删除」里保留它 30 天，收到删除的设备还会把它留在「同步保留版本」里，同样 30 天后清除。</li>
-          <li>删除 iCloud 中的数据：在「我的 › 数据与同步」中选择「删除 iCloud 中的数据」，会从你的 iCloud 删除时光的日子、分类、照片和设置，并让这台设备改为仅本机使用。其他设备保留各自的日子，但会暂停同步。你也可以在 iOS「设置」的 iCloud 储存空间管理中删除「时光」的数据。</li>
+          <li>删除 iCloud 中的数据：在「我的 › 数据与同步」中选择「删除 iCloud 中的数据」，会删除时光同步到 iCloud 的日子、分类、照片和设置，并关闭这台设备的同步。iCloud 设备备份在 iOS「设置」中单独管理。其他设备保留各自的日子，但会暂停同步。你也可以在 iOS「设置」的 iCloud 储存空间管理中删除「时光」的数据。</li>
           <li>删除 App 会移除这台设备上的全部数据，但不会删除你 iCloud 中的数据。</li>
         </ul>
         <h3>儿童</h3>

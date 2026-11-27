@@ -7,12 +7,12 @@ enum DeepLink: Equatable {
 
     init?(_ url: URL) {
         guard url.scheme == "daysremember" else { return nil }
-        let id = url.lastPathComponent
+        let id = url.path(percentEncoded: false).dropFirst()
         if url.host() == "new" { self = .newDay; return }
-        self = url.host() == "day" && !id.isEmpty && id != "/" ? .day(id) : .home
+        self = url.host() == "day" && !id.isEmpty ? .day(String(id)) : .home
     }
 
     static func url(forDayID id: String) -> URL {
-        URL(string: "daysremember://day/")!.appending(path: id)
+        URL(string: "daysremember://day/")!.appending(component: id, directoryHint: .notDirectory)
     }
 }

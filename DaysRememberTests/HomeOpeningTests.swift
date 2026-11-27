@@ -44,6 +44,13 @@ final class AppEntryPointTests: XCTestCase {
         XCTAssertEqual(DeepLink(DeepLink.url(forDayID: "wedding")), .day("wedding"))
     }
 
+    func testDayLinksPreserveAnEntireImportedIdentifier() {
+        for id in ["trip/2026", "/", "/Seattle trip/", "旅行?计划#1", "literal%2F"] {
+            XCTAssertEqual(DeepLink(DeepLink.url(forDayID: id)), .day(id))
+        }
+        XCTAssertEqual(DeepLink(URL(string: "daysremember://day/trip/2026")!), .day("trip/2026"))
+    }
+
     func testAPendingLinkIsTakenOnce() throws {
         let suite = "AppEntryPointTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

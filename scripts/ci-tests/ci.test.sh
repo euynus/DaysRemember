@@ -127,4 +127,22 @@ check "tests that hang after the UI runner starts again get one more run" \
     '[[ $status == 0 && $(cat "$state/test-count") == 3 && $(wc -l < "$state/merges") -eq 2 ]]'
 check "that run is only the tests that hung" 'grep "^test " "$state/xcodebuild-calls" | tail -n 1 | grep -q -- "$hung_only"'
 
+# A late archive failure can leave a product in place. Stop at xcodebuild's failure
+# before the remaining checks can accept it or report an unrelated packaging error.
+archive_repo="$scratch/archive"
+mkdir -p "$archive_repo/scripts"
+cp "$repo/scripts/archive.sh" "$archive_repo/scripts/"
+cp "$repo/project.yml" "$archive_repo/"
+cat > "$scratch/bin/xcodebuild" <<'STUB'
+#!/bin/bash
+mkdir -p build/archive/DaysRemember.xcarchive/Products/Applications/DaysRemember.app
+echo 'error: archive post-action failed'
+exit 65
+STUB
+status=0
+PATH="$scratch/bin:$PATH" BUILD_NUMBER=42 bash "$archive_repo/scripts/archive.sh" --unsigned \
+    > "$archive_repo/console.log" 2>&1 || status=$?
+check "a partial archive cannot mask a failed xcodebuild" \
+    '[[ $status != 0 ]] && grep -q "archive: archive failed; see " "$archive_repo/console.log"'
+
 exit "$failed"

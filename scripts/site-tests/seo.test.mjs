@@ -130,6 +130,24 @@ test("each privacy and support page is in one language, with its alternates and 
   }
 });
 
+test("every language distinguishes app sync from iCloud device backup", () => {
+  const terms = {
+    "zh-Hans": ["iCloud 设备备份", "允许备份时光", "可能包含", "不会上传到 iCloud", "仅保存在本机"],
+    "zh-Hant": ["iCloud 裝置備份", "允許備份時光", "可能包含", "不會上傳到 iCloud", "僅儲存在本機"],
+    en: ["iCloud device backup", "allow iOS to back up", "may include", "nothing is uploaded to iCloud", "on this device only"]
+  };
+  for (const [language, [backup, permission, mayInclude, ...oldClaims]] of Object.entries(terms)) {
+    const privacy = PREFIX[language] + "privacy/index.html";
+    assert.ok(meta(privacy, "description").includes(backup), privacy);
+    for (const page of [privacy, PREFIX[language] + "index.html"]) {
+      const html = read(page);
+      const body = html.split("<body>")[1];
+      for (const text of [backup, permission, mayInclude]) assert.ok(body.includes(text), page + " missing " + text);
+      for (const claim of oldClaims) assert.ok(!html.includes(claim), page + " repeats " + claim);
+    }
+  }
+});
+
 // App Store review and readers look for a way to reach the developer on both pages.
 test("each privacy and support page gives the support email", () => {
   for (const page of Object.keys(DOCUMENTS)) {

@@ -36,6 +36,11 @@ struct HomeView: View {
                         searchResults(sorted)
                     } else {
                         HomeFacePicker(face: $face, upcoming: upcoming.count, past: past.count)
+                            .onAppear {
+                                guard !openedFace else { return }
+                                face = HomeFace.opening(upcoming: upcoming, past: past)
+                                Task { @MainActor in openedFace = true }
+                            }
                         switch face {
                         case .upcoming: UpcomingFace(days: upcoming, heroPage: $heroPage, heroHeight: heroHeight, onOpen: onOpen)
                         case .past: PastFace(days: past, heroHeight: heroHeight, onOpen: onOpen)
@@ -68,11 +73,6 @@ struct HomeView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Theme.bg)
         .sensoryFeedback(.selection, trigger: face) { _, _ in openedFace }
-        .onAppear {
-            guard !openedFace else { return }
-            face = HomeFace.opening(upcoming: upcoming, past: past)
-            Task { @MainActor in openedFace = true }
-        }
     }
 
     // MARK: Header

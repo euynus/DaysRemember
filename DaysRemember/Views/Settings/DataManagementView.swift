@@ -13,6 +13,7 @@ struct DataManagementView: View {
     @State private var confirmAccountChange = false
     @State private var confirmReupload = false
     @State private var confirmMissingDeletion = false
+    @State private var missingRecordsToDelete: [String] = []
     @State private var confirmCheckpointReset = false
     @State private var confirmSyncOff = false
     @State private var confirmCloudDeletion = false
@@ -77,7 +78,7 @@ struct DataManagementView: View {
                 }
                 .disabled(store.loadError != nil)
             } footer: {
-                Text("最近删除和同步保留版本保留 30 天。它们与本机副本都只保存在这台设备。")
+                Text("最近删除和同步保留版本在本机保留 30 天。它们和本机副本用于在这台设备上恢复数据，不参与跨设备同步。")
             }
         }
     }
@@ -121,7 +122,7 @@ struct DataManagementView: View {
                 Button("删除", role: .destructive) { deleteCloudData() }
                 Button("取消", role: .cancel) {}
             } message: {
-                Text("将从你的 iCloud 中删除时光的日子、分类、照片和设置，并让这台设备改为仅本机使用。本机日子不受影响；其他设备保留各自的日子，但会暂停同步。删除后无法撤销。")
+                Text("将删除时光同步到 iCloud 的日子、分类、照片和设置。各设备保留本机日子。这台设备关闭同步，其他设备暂停同步。iCloud 设备备份由 iOS 单独管理。删除后无法撤销。")
             }
             if case .deletingCloudData = activity { ProgressView("正在删除 iCloud 中的数据") }
         } header: {
@@ -129,7 +130,7 @@ struct DataManagementView: View {
         } footer: {
             Text(syncsWithICloud
                  ? "日子、分类、笔记、地点、照片和提醒设置同步到你自己 iCloud 账户的私有空间，开发者无法访问。"
-                 : "仅本机使用：内容只保存在这台设备上，不会上传到 iCloud。")
+                 : "「仅本机使用」会关闭时光的跨设备同步。如果你允许 iOS 备份时光，iCloud 设备备份仍可能包含本机数据。")
         }
     }
 
@@ -151,13 +152,23 @@ struct DataManagementView: View {
         }
         if let notice = cloud.missingMessage {
             Text(notice).foregroundStyle(Theme.accent)
-            Button("从 iCloud 恢复这些日子", systemImage: "icloud.and.arrow.down") { cloud.restoreMissing() }
-            Button("在所有设备上删除", systemImage: "trash", role: .destructive) { confirmMissingDeletion = true }
-                .confirmationDialog("在所有设备上删除这些日子？", isPresented: $confirmMissingDeletion, titleVisibility: .visible) {
-                    Button("删除", role: .destructive) { cloud.confirmMissingDeletions() }
+            let restoreTitle: LocalizedStringKey = cloud.missingCategoryCount > 0 ? "从 iCloud 恢复这些记录" : "从 iCloud 恢复这些日子"
+            Button(restoreTitle, systemImage: "icloud.and.arrow.down") { cloud.restoreMissing() }
+            let includesCategories = missingRecordsToDelete.contains { $0.hasPrefix("LibraryCategory.") }
+            let confirmTitle: LocalizedStringKey = includesCategories ? "在所有设备上删除这些记录？" : "在所有设备上删除这些日子？"
+            Button("在所有设备上删除", systemImage: "trash", role: .destructive) {
+                missingRecordsToDelete = cloud.missingRecordNames
+                confirmMissingDeletion = true
+            }
+                .confirmationDialog(confirmTitle, isPresented: $confirmMissingDeletion, titleVisibility: .visible) {
+                    Button("删除", role: .destructive) { cloud.confirmMissingDeletions(missingRecordsToDelete) }
                     Button("取消", role: .cancel) {}
                 } message: {
-                    Text("其他设备上的这些日子会移到「最近删除」，保留 30 天。")
+                    if includesCategories {
+                        Text("其他设备会收到删除。被删除的日子会移到「最近删除」，被删除的分类会保留在「同步保留版本」中，期限均为 30 天。")
+                    } else {
+                        Text("其他设备上的这些日子会移到「最近删除」，保留 30 天。")
+                    }
                 }
         }
         if cloud.checkpointUnreadable {
@@ -214,7 +225,7 @@ struct DataManagementView: View {
             defer { activity.finishDeletingCloudData() }
             do {
                 try await CloudSyncControl.deleteCloudData(store: store, settings: settings)
-                message = String(localized: "iCloud 中的数据已删除，这台设备已改为仅本机使用。", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
+                message = String(localized: "已删除同步到 iCloud 的数据，并关闭了这台设备的同步。", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
             } catch { message = error.localizedDescription }
         }
     }
@@ -236,7 +247,7 @@ struct DataManagementView: View {
                     }
                     Button("取消", role: .cancel) { activity.cancelRestore() }
                 } message: { backup in
-                    Text("当前 \(store.days.count) 个日子将被备份中的 \(backup.days.count) 个日子替换，并同步到其他设备。替换前会保留本机副本。")
+                    Text("当前 \(store.days.count) 个日子将被备份中的 \(backup.days.count) 个日子替换。替换前会保留本机副本。开启同步时，更改也会同步到其他设备。")
                 }
             if case .readingBackup = activity { ProgressView("正在读取备份") }
             if store.hasRecoveryBackup {
@@ -247,7 +258,7 @@ struct DataManagementView: View {
                     Button("恢复", role: .destructive) { perform { try store.restorePreviousBackup() } }
                     Button("取消", role: .cancel) {}
                 } message: {
-                    Text("将替换当前日子和分类，并同步到其他设备。当前数据会留为新的本机副本。")
+                    Text("将替换当前日子和分类。当前数据会留为新的本机副本。开启同步时，更改也会同步到其他设备。")
                 }
             }
             // A library replaced while it couldn't be read is kept as raw data.
@@ -260,7 +271,10 @@ struct DataManagementView: View {
                     confirmRawCopyDeletion = true
                 }
                 .confirmationDialog("删除替换前的原始数据？", isPresented: $confirmRawCopyDeletion, titleVisibility: .visible) {
-                    Button("删除", role: .destructive) { store.deleteUnreadableDataCopy() }
+                    Button("删除", role: .destructive) {
+                        do { try store.deleteUnreadableDataCopy() }
+                        catch { message = error.localizedDescription }
+                    }
                     Button("取消", role: .cancel) {}
                 } message: {
                     Text("这份数据包含恢复备份时被替换的日子和照片，删除后无法找回。")

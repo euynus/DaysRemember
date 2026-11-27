@@ -197,7 +197,7 @@
     var elapsedOut = card.querySelector("[data-elapsed]");
     var revealed = false;
     var stop = function () {};
-    var target = null;
+    var targetCount = null;
 
     function shownCount() {
       var digits = valueOut.textContent.replace(/\D/g, "");
@@ -207,7 +207,7 @@
     // Counts on from the number already shown. The card is a live region, so it stays busy while
     // counting and only the final number is announced.
     function show(count, from) {
-      target = count;
+      targetCount = count;
       stop();
       card.removeAttribute("aria-busy");
       if (!motion || !revealed || from === null || from === count) {
@@ -253,7 +253,7 @@
       figure.classList.toggle("is-today", diff === 0);
       if (leadOut) leadOut.textContent = diff === 0 ? "" : diff > 0 ? TEXT.ahead : TEXT.since;
       if (diff === 0) {
-        target = null;
+        targetCount = null;
         stop();
         card.removeAttribute("aria-busy");
         valueOut.textContent = TEXT.today;
@@ -276,7 +276,7 @@
     window.addEventListener("beforeprint", function () {
       stop();
       card.removeAttribute("aria-busy");
-      if (target !== null) valueOut.textContent = number.format(target);
+      if (targetCount !== null) valueOut.textContent = number.format(targetCount);
     });
     update();
   }

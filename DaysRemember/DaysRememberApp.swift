@@ -91,6 +91,7 @@ struct DaysRememberApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         refreshCurrentDay()
+                        store.expireRetainedCopies()
                         store.rescheduleNotifications()
                         Task { await CloudLibrarySync.shared.resumeIfNeeded() }
                     } else if phase == .background {
@@ -111,8 +112,19 @@ struct DaysRememberApp: App {
                 // Includes a change of time zone, which moves the day boundary widgets count from.
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
                     refreshCurrentDay()
+                    store.expireRetainedCopies()
                     store.rescheduleNotifications()
                     WidgetCenter.shared.reloadAllTimelines()
+                }
+                .task(id: store.nextRetentionDeadline) {
+                    guard let deadline = store.nextRetentionDeadline else { return }
+                    while deadline > .now {
+                        // Also handles an entry dated in the future or a wall clock moved back.
+                        let delay = min(DayStore.retention, max(0, deadline.timeIntervalSinceNow))
+                        do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+                    }
+                    guard !Task.isCancelled else { return }
+                    store.expireRetainedCopies()
                 }
                 .task { await refreshAtMidnight() }
         }

@@ -5,6 +5,15 @@ import XCTest
 /// Within the 30-day retention for recently deleted days and sync versions.
 private let recentDate = Date(timeIntervalSinceReferenceDate: (Date.now.timeIntervalSinceReferenceDate - 86400).rounded())
 
+private final class RestoreJournalDefaults: UserDefaults {
+    var journal: Data?
+
+    override func set(_ value: Any?, forKey key: String) {
+        if key == "pendingRestore.v1", let data = value as? Data { journal = data }
+        super.set(value, forKey: key)
+    }
+}
+
 @MainActor
 final class PhotoFilePersistenceTests: XCTestCase {
     func testStoreWithoutPhotoDirectoryKeepsPhotosInline() throws {
@@ -154,6 +163,30 @@ final class PhotoFilePersistenceTests: XCTestCase {
             relaunched.update(edited)
             XCTAssertNil(relaunched.loadError)
             XCTAssertEqual(DayStore(defaults: defaults, photoDirectory: directory).days, [edited])
+        }
+    }
+
+    func testPortableRestoreJournalsOnlyPhotoReferencesAndCanReplayThem() throws {
+        try withStorage { _, suite, directory in
+            let defaults = try XCTUnwrap(RestoreJournalDefaults(suiteName: suite))
+            let store = DayStore(defaults: defaults, photoDirectory: directory)
+            let photo = Data(repeating: 0x56, count: 512 * 1024)
+            let days = (0..<8).map { day("Cover \($0)", photo: photo) }
+            let backup = DayBackup(days: days, categories: CategoryDefinition.system, deletedDays: [])
+            let portable = try backup.encoded()
+            XCTAssertGreaterThan(portable.count, 4 * 1024 * 1024)
+            try store.restoreBackup(try DayBackup.decode(portable))
+            let journal = try XCTUnwrap(defaults.journal)
+            XCTAssertLessThan(journal.count, 32 * 1024)
+            let decoded = try PhotoFileStore(directory: directory).decoder().decode(DayBackup.self, from: journal)
+            XCTAssertEqual(decoded.days, days)
+
+            defaults.set(journal, forKey: "pendingRestore.v1")
+            defaults.removeObject(forKey: SharedStorage.daysKey)
+            let relaunched = DayStore(defaults: defaults, photoDirectory: directory)
+            XCTAssertNil(relaunched.loadError)
+            XCTAssertEqual(relaunched.days, days)
+            XCTAssertNil(defaults.data(forKey: "pendingRestore.v1"))
         }
     }
 

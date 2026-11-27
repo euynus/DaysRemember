@@ -45,6 +45,17 @@ final class PhotoFileStore: Sendable {
 
     init(directory: URL) { self.directory = directory }
 
+    private var unreadableDirectory: URL { directory.appending(path: "Unreadable", directoryHint: .isDirectory) }
+    var hasUnreadablePhotos: Bool { FileManager.default.fileExists(atPath: unreadableDirectory.path(percentEncoded: false)) }
+
+    func removeUnreadablePhotos() throws {
+        do {
+            try FileManager.default.removeItem(at: unreadableDirectory)
+        } catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileNoSuchFileError {
+            // A library that has never needed a repair has no quarantined photos.
+        }
+    }
+
     func encoder(repairCorruptFiles: Bool = false) -> JSONEncoder {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .withoutEscapingSlashes
@@ -81,7 +92,7 @@ final class PhotoFileStore: Sendable {
             guard try FileStamp(url: url) == stamp else { throw CocoaError(.fileReadCorruptFile) }
             if existing != data {
                 guard repairCorruptFiles else { throw CocoaError(.fileReadCorruptFile) }
-                let retained = directory.appending(path: "Unreadable", directoryHint: .isDirectory)
+                let retained = unreadableDirectory
                 try FileManager.default.createDirectory(at: retained, withIntermediateDirectories: true)
                 try existing.write(to: retained.appending(path: UUID().uuidString + ".photo"), options: .atomic)
                 try data.write(to: url, options: .atomic)
@@ -144,9 +155,8 @@ final class PhotoFileStore: Sendable {
         var original = try Dictionary(uniqueKeysWithValues: files.filter { Self.isValidReference($0.lastPathComponent) }.map {
             ("photos/" + $0.lastPathComponent, try Data(contentsOf: $0))
         })
-        let retained = directory.appending(path: "Unreadable", directoryHint: .isDirectory)
-        if FileManager.default.fileExists(atPath: retained.path(percentEncoded: false)) {
-            for file in try FileManager.default.contentsOfDirectory(at: retained, includingPropertiesForKeys: nil)
+        if hasUnreadablePhotos {
+            for file in try FileManager.default.contentsOfDirectory(at: unreadableDirectory, includingPropertiesForKeys: nil)
                 where file.pathExtension == "photo" {
                 original["photos/unreadable/" + file.lastPathComponent] = try Data(contentsOf: file)
             }

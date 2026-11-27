@@ -166,6 +166,18 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(String(localized: "widget.day", bundle: try localizedBundle("en", in: widget)), "Day")
     }
 
+    func testLocalSyncChoiceExplainsDeviceBackupInEveryLanguage() throws {
+        let key = "「仅本机使用」会关闭时光的跨设备同步。如果你允许 iOS 备份时光，iCloud 设备备份仍可能包含本机数据。"
+        for (language, words) in [
+            ("zh-Hans", ["关闭时光的跨设备同步", "允许 iOS 备份时光", "iCloud 设备备份仍可能包含"]),
+            ("zh-Hant", ["關閉時光的跨裝置同步", "允許 iOS 備份時光", "iCloud 裝置備份仍可能包含"]),
+            ("en", ["turns off syncing between devices", "allow iOS to back up", "iCloud device backup may still include"])
+        ] {
+            let text = try localizedBundle(language).localizedString(forKey: key, value: "missing", table: nil)
+            for word in words { XCTAssertTrue(text.contains(word), "\(language): \(text)") }
+        }
+    }
+
     func testBackupErrorsAreAvailableInEveryLanguage() throws {
         let key = "无法读取此备份，原有数据未更改。"
         for language in languages {

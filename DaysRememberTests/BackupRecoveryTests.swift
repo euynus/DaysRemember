@@ -194,7 +194,7 @@ final class BackupRecoveryTests: XCTestCase {
             XCTAssertEqual(raw["days.v1"], Data("corrupt".utf8))
             XCTAssertNil(raw["unreadableData.v1"])
 
-            store.deleteUnreadableDataCopy()
+            try store.deleteUnreadableDataCopy()
             XCTAssertFalse(store.hasUnreadableDataCopy)
             XCTAssertNil(try JSONDecoder().decode([String: Data].self, from: store.exportOriginalData())["unreadableData.v1"])
         }
@@ -217,6 +217,34 @@ final class BackupRecoveryTests: XCTestCase {
             try store.restorePreviousBackup()
             XCTAssertEqual(store.deletedDays, recent)
         }
+    }
+
+    func testEntriesThatExpireWhileTheAppIsOpenCannotBeRestored() async throws {
+        let suite = "BackupRecoveryTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let deadline = Date.now.addingTimeInterval(1)
+        let retainedAt = deadline.addingTimeInterval(-DayStore.retention)
+        let trash = DeletedDay(day: day("Expiring trash"), deletedAt: retainedAt)
+        let conflict = SyncConflict(createdAt: retainedAt, record: .day(day("Expiring conflict")))
+        defaults.set(try JSONEncoder().encode([trash]), forKey: "deletedDays.v1")
+        defaults.set(try JSONEncoder().encode([conflict]), forKey: "syncConflicts.v1")
+        let trashStore = DayStore(defaults: defaults)
+        let conflictStore = DayStore(defaults: defaults)
+        XCTAssertEqual(trashStore.deletedDays, [trash])
+        XCTAssertEqual(conflictStore.syncConflicts, [conflict])
+        XCTAssertEqual(try XCTUnwrap(trashStore.nextRetentionDeadline).timeIntervalSince(deadline), 0, accuracy: 0.001)
+        try await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow) + 0.1))
+
+        trashStore.restoreDeletedDay(id: trash.id)
+        XCTAssertThrowsError(try conflictStore.restoreSyncConflict(id: conflict.id))
+        XCTAssertTrue(trashStore.days.isEmpty)
+        XCTAssertTrue(conflictStore.days.isEmpty)
+        XCTAssertTrue(trashStore.deletedDays.isEmpty)
+        XCTAssertTrue(conflictStore.syncConflicts.isEmpty)
+        let reloaded = DayStore(defaults: defaults)
+        XCTAssertNil(reloaded.nextRetentionDeadline)
+        XCTAssertTrue(reloaded.days.isEmpty)
     }
 
     /// An export over the import limit is refused as an export, with a way to make it smaller,

@@ -311,37 +311,47 @@ final class DayStore {
     }
 
     func restoreDeletedDay(id: String) {
+        expireRetainedCopies()
         guard loadError == nil, let entry = deletedDays.first(where: { $0.id == id }),
+              Date.now.timeIntervalSince(entry.deletedAt) < Self.retention,
               !days.contains(where: { $0.id == id }) else { return }
         add(entry.day)
     }
 
     /// Deletes the day from every copy this device keeps of it: 最近删除, 同步保留版本, the
     /// recovery copy and the pre-migration backup. Its photo goes with the last of them.
-    func permanentlyDeleteDay(id: String) {
-        guard loadError == nil else { return }
-        let previous = deletedDays
-        deletedDays.removeAll { $0.id == id }
-        // The entry stays listed while it is still on disk.
-        guard persistDeletedDays() else {
-            deletedDays = previous
-            saveFailure = .library
-            return
-        }
+    @discardableResult
+    func permanentlyDeleteDay(id: String) -> Bool {
+        guard loadError == nil else { return false }
+        guard deletedDays.contains(where: { $0.id == id }) else { return true }
+        let trash = deletedDays.filter { $0.id != id }
         let conflicts = syncConflicts.filter { $0.dayID != id }
-        if conflicts != syncConflicts, let data = try? (photoFiles?.encoder() ?? JSONEncoder()).encode(conflicts) {
-            defaults.set(data, forKey: conflictsKey)
+        do {
+            let encoder = photoFiles?.encoder() ?? JSONEncoder()
+            var writes: [(String, Data)] = []
+            for key in [recoveryKey, migrationKey] {
+                guard let data = defaults.data(forKey: key) else { continue }
+                let backup = try decodeLocalBackup(data)
+                let removed = backup.removingDay(id: id)
+                if removed.dayCopyCount < backup.dayCopyCount {
+                    writes.append((key, try localBackupData(removed)))
+                }
+            }
+            if conflicts.count != syncConflicts.count {
+                writes.append((conflictsKey, try encoder.encode(conflicts)))
+            }
+            // Finish all fallible work first. Remove the entry used to retry the deletion last.
+            writes.append((deletedKey, try encoder.encode(trash)))
+            for (key, data) in writes { defaults.set(data, forKey: key) }
             syncConflicts = conflicts
+            deletedDays = trash
+            saveFailure = nil
+            removeUnusedPhotos()
+            return true
+        } catch {
+            saveFailure = .library
+            return false
         }
-        for key in [recoveryKey, migrationKey] { removeDay(id, fromBackupAt: key) }
-        removeUnusedPhotos()
-    }
-
-    private func removeDay(_ id: String, fromBackupAt key: String) {
-        guard let data = defaults.data(forKey: key), let backup = try? decodeLocalBackup(data) else { return }
-        let removed = backup.removingDay(id: id)
-        guard removed.dayCopyCount < backup.dayCopyCount, let encoded = try? localBackupData(removed) else { return }
-        defaults.set(encoded, forKey: key)
     }
 
     @discardableResult
@@ -363,6 +373,31 @@ final class DayStore {
 
     /// Recently deleted days and replaced sync versions stay recoverable for 30 days.
     static let retention: TimeInterval = 30 * 24 * 60 * 60
+
+    var nextRetentionDeadline: Date? {
+        [deletedDays.lazy.map(\.deletedAt).min(), syncConflicts.lazy.map(\.createdAt).min()]
+            .compactMap { $0 }.min()?.addingTimeInterval(Self.retention)
+    }
+
+    /// Called on return to the foreground, at the oldest entry's deadline, and before a restore.
+    func expireRetainedCopies(now: Date = .now) {
+        guard loadError == nil else { return }
+        let trash = Self.unexpired(deletedDays, now: now)
+        let conflicts = Self.unexpired(syncConflicts, now: now)
+        guard trash.count != deletedDays.count || conflicts.count != syncConflicts.count else { return }
+        do {
+            let encoder = photoFiles?.encoder() ?? JSONEncoder()
+            let trashData = trash.count != deletedDays.count ? try encoder.encode(trash) : nil
+            let conflictData = conflicts.count != syncConflicts.count ? try encoder.encode(conflicts) : nil
+            if let trashData { defaults.set(trashData, forKey: deletedKey) }
+            if let conflictData { defaults.set(conflictData, forKey: conflictsKey) }
+            deletedDays = trash
+            syncConflicts = conflicts
+            removeUnusedPhotos()
+        } catch {
+            saveFailure = .library
+        }
+    }
 
     private static func unexpired(_ entries: [DeletedDay], now: Date = .now) -> [DeletedDay] {
         entries.filter { now.timeIntervalSince($0.deletedAt) < retention }
@@ -388,6 +423,7 @@ final class DayStore {
     /// checkpoints sync no longer uses.
     var hasInternalCopies: Bool {
         [recoveryKey, migrationKey, unreadableKey].contains { defaults.data(forKey: $0) != nil }
+            || photoFiles?.hasUnreadablePhotos == true
             || CloudLibrarySync.shared.hasStaleCheckpoints
     }
 
@@ -396,13 +432,15 @@ final class DayStore {
     func clearInternalCopies() throws {
         guard loadError == nil else { throw DayBackup.BackupError.unreadable }
         try CloudLibrarySync.shared.removeStaleCheckpoints()
-        for key in [recoveryKey, migrationKey, unreadableKey] { defaults.removeObject(forKey: key) }
+        try deleteUnreadableDataCopy()
+        for key in [recoveryKey, migrationKey] { defaults.removeObject(forKey: key) }
         // Decided, so starting sync again doesn't keep a new one.
         defaults.set(true, forKey: migrationDecidedKey)
         removeUnusedPhotos()
     }
 
-    func deleteUnreadableDataCopy() {
+    func deleteUnreadableDataCopy() throws {
+        try photoFiles?.removeUnreadablePhotos()
         defaults.removeObject(forKey: unreadableKey)
     }
 
@@ -441,11 +479,10 @@ final class DayStore {
     func restoreBackup(_ backup: DayBackup) throws {
         // An invalid backup is refused as a whole, even where only expired entries are wrong.
         try backup.validate()
-        let current = Self.unexpired(backup)
-        try restoreBackup(current, encoded: current.encoded())
+        try replaceLibrary(with: Self.unexpired(backup))
     }
 
-    private func restoreBackup(_ backup: DayBackup, encoded: Data?) throws {
+    private func replaceLibrary(with backup: DayBackup) throws {
         try backup.validate()
         let wasUnreadable = loadError != nil
         // The library being replaced becomes the recovery copy, but only once nothing can fail any
@@ -459,7 +496,7 @@ final class DayStore {
             // An older recovery backup is part of that raw copy, and isn't the library replaced now.
             defaults.set(try exportOriginalData(includingRawCopy: false), forKey: unreadableKey)
         }
-        let data = try encoded ?? localBackupData(backup, repairCorruptFiles: true)
+        let data = try localBackupData(backup, repairCorruptFiles: true)
         try applyBackup(backup, encoded: data, repairCorruptFiles: true) { [defaults, recoveryKey] in
             if let recovery { defaults.set(recovery, forKey: recoveryKey) }
             else { defaults.removeObject(forKey: recoveryKey) }
@@ -477,7 +514,7 @@ final class DayStore {
 
     func restorePreviousBackup() throws {
         guard let data = defaults.data(forKey: recoveryKey) else { throw DayBackup.BackupError.unreadable }
-        try restoreBackup(Self.unexpired(decodeLocalBackup(data)), encoded: nil)
+        try replaceLibrary(with: Self.unexpired(decodeLocalBackup(data)))
     }
 
     /// Decided once, before CloudKit first starts: keeps the library as it was, unless it holds
@@ -540,7 +577,9 @@ final class DayStore {
     }
 
     func restoreSyncConflict(id: String) throws {
-        guard loadError == nil, let conflict = syncConflicts.first(where: { $0.id == id }) else {
+        expireRetainedCopies()
+        guard loadError == nil, let conflict = syncConflicts.first(where: { $0.id == id }),
+              Date.now.timeIntervalSince(conflict.createdAt) < Self.retention else {
             throw DayBackup.BackupError.unreadable
         }
         var backup = DayBackup(days: days, categories: categories, deletedDays: deletedDays,
@@ -558,7 +597,7 @@ final class DayStore {
                 backup.days[index].categoryLabel = category.name
             }
         }
-        try restoreBackup(backup, encoded: nil)
+        try replaceLibrary(with: backup)
     }
 
     func discardSyncConflict(id: String) throws {
@@ -672,23 +711,29 @@ final class DayStore {
         return category
     }
 
-    /// False when nothing changed: the category is gone (deleted on another device, say), is a
-    /// system category, or couldn't be saved.
+    /// Saves only fields changed since the editor opened. If both devices changed the same field,
+    /// the user's edit wins and the previous version remains available in 同步保留版本.
     @discardableResult
-    func updateCategory(_ category: CategoryDefinition) -> Bool {
+    func updateCategory(_ category: CategoryDefinition, editedFrom original: CategoryDefinition? = nil) -> Bool {
         guard loadError == nil else { return false }
         guard let index = categories.firstIndex(where: { $0.id == category.id }),
               !categories[index].isSystem else { return false }
         let cleanName = category.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanIcon = category.icon.trimmingCharacters(in: .whitespacesAndNewlines)
+        let current = categories[index]
+        let base = original ?? current
+        var conflicted = false
+        func merge<Value: Equatable>(_ edited: Value, from base: Value, onto current: Value) -> Value {
+            guard edited != base else { return current }
+            if current != base && current != edited { conflicted = true }
+            return edited
+        }
+        var updated = current
+        updated.name = merge(cleanName.isEmpty ? base.name : cleanName, from: base.name, onto: current.name)
+        updated.icon = merge(cleanIcon.isEmpty ? base.icon : cleanIcon, from: base.icon, onto: current.icon)
+        updated.colorToken = merge(category.colorToken, from: base.colorToken, onto: current.colorToken)
         var updatedCategories = categories
-        updatedCategories[index] = CategoryDefinition(
-            id: category.id,
-            name: cleanName.isEmpty ? categories[index].name : cleanName,
-            icon: cleanIcon.isEmpty ? categories[index].icon : cleanIcon,
-            colorToken: category.colorToken,
-            isSystem: false
-        )
+        updatedCategories[index] = updated
         let label = updatedCategories[index].name
         func stale(_ day: Day) -> Bool { day.categoryID == category.id && day.categoryLabel != label }
         func relabeled(_ day: Day) -> Day {
@@ -701,12 +746,16 @@ final class DayStore {
             if case .day(let day) = conflict.record { return stale(day) }
             return false
         }
-        guard days.contains(where: stale) || deletedDays.contains(where: { stale($0.day) }) || staleConflict else {
+        guard conflicted || days.contains(where: stale) || deletedDays.contains(where: { stale($0.day) }) || staleConflict else {
             categories = updatedCategories
             return saveError == nil
         }
         // Copies in 最近删除 and 同步保留版本 take the new name too, as deleteCategory moves them.
-        commitChange(currentBackup.mappingDays(relabeled), categories: updatedCategories)
+        var copies = currentBackup.mappingDays(relabeled)
+        if conflicted && !copies.syncConflicts.contains(where: { $0.record == .category(current) }) {
+            copies.syncConflicts = Self.unexpired(copies.syncConflicts + [SyncConflict(record: .category(current))])
+        }
+        commitChange(copies, categories: updatedCategories)
         return saveError == nil
     }
 

@@ -50,7 +50,7 @@ struct MeView: View {
                     row(String(localized: "数据与同步", bundle: AppLocalization.bundle, locale: AppLocalization.locale),
                         systemImage: "icloud", tint: Theme.noteBlue, ink: Theme.catTravel,
                         value: settings.syncChoice == .localOnly
-                            ? String(localized: "仅本机", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
+                            ? String(localized: "同步已关闭", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
                             : cloud.attentionSummary,
                         valueColor: settings.syncChoice == .localOnly ? Theme.muted : Theme.danger,
                         identifier: "settings.data") { showingData = true }
@@ -72,9 +72,7 @@ struct MeView: View {
                     link(String(localized: "帮助与反馈", bundle: AppLocalization.bundle, locale: AppLocalization.locale),
                          systemImage: "questionmark.circle", page: "support/", identifier: "settings.support")
                 }
-                Text(settings.syncChoice == .localOnly
-                     ? "日子、照片和设置只保存在这台设备上，不会上传给开发者。"
-                     : "日子、照片和设置只保存在这台设备和你自己的 iCloud 中，不会上传给开发者。")
+                Text("开发者无法访问你的日子、照片和设置。如果你允许 iOS 备份时光，iCloud 设备备份可能包含本机数据。")
                     .font(Theme.sans(12))
                     .foregroundStyle(Theme.muted)
                     .padding(.horizontal, 4)

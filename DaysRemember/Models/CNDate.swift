@@ -90,9 +90,13 @@ enum CNDate {
     }
 
     static func daysBetween(_ a: Date, _ b: Date) -> Int {
-        let aStart = calendar.startOfDay(for: a)
-        let bStart = calendar.startOfDay(for: b)
-        return calendar.dateComponents([.day], from: aStart, to: bStart).day ?? 0
+        // Count local calendar dates. Some Shanghai days started at 01:00,
+        // leaving less than a full day until the following midnight.
+        func localDayNumber(_ date: Date) -> Int {
+            let offset = calendar.timeZone.secondsFromGMT(for: date)
+            return Int(floor((date.timeIntervalSince1970 + Double(offset)) / 86_400))
+        }
+        return localDayNumber(b) - localDayNumber(a)
     }
 
     static func dayStarts(after date: Date, count: Int) -> [Date] {

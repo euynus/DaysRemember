@@ -86,8 +86,12 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
     /// Days iCloud holds that the library came up without at launch. Their deletions wait for the
     /// user (`restoreMissing` or `confirmMissingDeletions`); everything else keeps syncing.
     private(set) var missingDayCount = 0
+    private(set) var missingCategoryCount = 0
 
     var missingMessage: String? {
+        if missingCategoryCount > 0 {
+            return String(localized: "这台设备缺少已同步到 iCloud 的记录（日子 \(missingDayCount) 个，分类 \(missingCategoryCount) 个）。为防误删，删除暂未同步到其他设备。", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
+        }
         guard missingDayCount > 0 else { return nil }
         return String(localized: "这台设备缺少 \(missingDayCount) 个已同步到 iCloud 的日子。为防误删，删除暂未同步到其他设备。", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
     }
@@ -97,7 +101,7 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
 
     /// A word or two for the 数据与同步 row while sync needs the user; nil while all is well.
     var attentionSummary: String? {
-        if missingDayCount > 0 || checkpointUnreadable {
+        if missingDayCount > 0 || missingCategoryCount > 0 || checkpointUnreadable {
             return String(localized: "需要处理", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
         }
         switch status {
@@ -155,13 +159,19 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
     @ObservationIgnored private var engine: CKSyncEngine?
     @ObservationIgnored private var onRemoteChange: ((CloudLibraryUpdate) throws -> Void)?
     private var started = false
-    /// The records whose deletions wait for the user, with the snapshot confirming them sends.
-    @ObservationIgnored private var missingHold: MissingDaysHold? {
-        didSet { missingDayCount = missingHold?.dayCount ?? 0 }
-    }
     @ObservationIgnored private var storageFailed = false
     @ObservationIgnored private var localSnapshotKnown = false
-    @ObservationIgnored private var canSend = false
+    var checkpointAccount: String? { state.accountRecordName }
+    /// KVS must wait for the same account and zone check as the library, including on relaunch.
+    @ObservationIgnored var onSettingsAccountChange: ((String?) -> Void)? {
+        didSet { onSettingsAccountChange?(settingsAccount) }
+    }
+    private var settingsAccount: String? {
+        canSend && !state.accountChangePending && !state.zoneWasDeleted ? state.accountRecordName : nil
+    }
+    @ObservationIgnored private var canSend = false {
+        didSet { if canSend != oldValue { onSettingsAccountChange?(settingsAccount) } }
+    }
     @ObservationIgnored private var manualSyncRunning = false
     @ObservationIgnored private var syncAgainAfterThisSync = false
     @ObservationIgnored private var fetching = false
@@ -220,7 +230,8 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
         stopEngine()
         started = false
         onRemoteChange = nil
-        missingHold = nil
+        missingDayCount = 0
+        missingCategoryCount = 0
         localSnapshotKnown = false
         for url in [stateURL, Self.setAside(stateURL), assetDirectory, photoFiles.directory] {
             try? FileManager.default.removeItem(at: url)
@@ -284,8 +295,9 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
             guard deliverRemoteUpdate() else { return }
         }
         if state.hasFetched {
-            missingHold = MissingDaysHold(missing: state.missingMost(days: days, categories: categories),
-                                          days: days, categories: categories)
+            let newlyMissing = state.missingMost(days: days, categories: categories)
+            let held = Set(state.missingHold?.records ?? []).union(newlyMissing)
+            state.missingHold = MissingDaysHold(missing: held.sorted())
         }
         updateLocal(days: days, categories: categories)
         guard !wasStarted else { return }
@@ -293,50 +305,65 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
     }
 
     func updateLocal(days: [Day], categories: [CategoryDefinition]) {
-        guard !storageFailed else { return }
+        // A failed write still leaves a usable in-memory checkpoint. Keep folding in edits
+        // while storage is unavailable, so retrying writes the current library.
+        guard !checkpointUnreadable else { return }
+        let retrySync = storageFailed
         do {
-            missingHold = missingHold?.updating(days: days, categories: categories) {
+            let hold = state.missingHold?.updating(days: days, categories: categories) {
                 state.records[$0]?.value != nil
             }
             try state.updateLocal(days: days, categories: categories,
                                   inferDeletions: localSnapshotKnown || state.hasFetched,
-                                  keeping: Set(missingHold?.records ?? []))
+                                  keeping: Set(hold?.records ?? []))
+            state.missingHold = hold
             localSnapshotKnown = true
             guard persist() else { return }
             enqueuePendingChanges()
             refreshStatus()
+            if retrySync && started {
+                if manualSyncRunning { syncAgainAfterThisSync = true }
+                else { startTask = Task { [weak self] in await self?.syncNow() } }
+            }
         } catch { fail(error, stop: true) }
     }
 
     /// Brings back the days the library came up without, from the copies iCloud holds.
     func restoreMissing() {
-        guard let hold = missingHold, !storageFailed else { return }
+        guard let hold = state.missingHold, !storageFailed else { return }
         for name in hold.records {
             if let value = state.records[name]?.value { state.pendingRemoteUpdate.upsert(value) }
         }
-        missingHold = nil
+        state.missingHold = nil
         guard persist(), deliverRemoteUpdate() else { return }
         enqueuePendingChanges()
         refreshStatus()
     }
 
-    /// Deletes the days the library came up without from iCloud and every device, as the user asked.
-    func confirmMissingDeletions() {
-        guard let hold = missingHold else { return }
-        missingHold = nil
-        updateLocal(days: hold.days, categories: hold.categories)
+    var missingRecordNames: [String] { state.missingHold?.records ?? [] }
+
+    /// A confirmation authorizes only the records shown when the dialog opened and still missing now.
+    func confirmMissingDeletions(_ presented: [String]) {
+        guard !storageFailed, deliverRemoteUpdate(), let hold = state.missingHold else { return }
+        let confirmed = Set(presented)
+        state.markDeleted(hold.records.filter { confirmed.contains($0) })
+        state.missingHold = MissingDaysHold(missing: hold.records.filter { !confirmed.contains($0) })
+        guard persist() else { return }
+        enqueuePendingChanges()
+        refreshStatus()
     }
 
     /// Starts again after what sync couldn't get past by itself: no iCloud account when it started,
     /// or a failure that stopped it. A running engine retries and follows pushes on its own.
     func resumeIfNeeded() async {
-        guard started, engine == nil, !storageFailed,
+        guard started, engine == nil, !checkpointUnreadable,
               [.idle, .accountUnavailable, .failed].contains(status) else { return }
         await syncNow()
     }
 
     func syncNow() async {
-        guard started, !storageFailed, !manualSyncRunning else { return }
+        guard started, !checkpointUnreadable, !manualSyncRunning else { return }
+        if storageFailed, !persist() { return }
         guard !state.accountChangePending else { showAccountChange(); return }
         guard !state.zoneWasDeleted else { showDeletedZone(); return }
         manualSyncRunning = true
@@ -373,10 +400,10 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
             }
             guard self.engine === current, !state.accountChangePending, !state.zoneWasDeleted,
                   !storageFailed, problem == nil else { return }
-            canSend = true
             state.hasFetched = true
             state.lastFetchedAt = Date.now
             guard persist() else { return }
+            canSend = true
             enqueuePendingChanges()
             try await current.sendChanges(.init(scope: .zoneIDs([CloudLibraryRecord.zoneID])))
         } catch {
@@ -389,7 +416,8 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
 
     /// Only call after a user explicitly approves uploading this local library to the current account.
     func confirmAccountChangeAndSync() async {
-        guard started, !storageFailed, state.accountChangePending, !manualSyncRunning else { return }
+        guard started, !checkpointUnreadable, state.accountChangePending, !manualSyncRunning else { return }
+        if storageFailed, !persist() { return }
         do {
             guard let account = try await availableAccount(in: cloudContainer()) else { return }
             let previous = engine
@@ -410,7 +438,8 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
     /// Only call after the user explicitly asks to upload this library into a new zone, after the
     /// old one was deleted from iCloud.
     func reuploadAfterZoneDeletion() async {
-        guard started, !storageFailed, state.zoneWasDeleted, !manualSyncRunning else { return }
+        guard started, !checkpointUnreadable, state.zoneWasDeleted, !manualSyncRunning else { return }
+        if storageFailed, !persist() { return }
         state.forgetServer()
         problem = nil
         guard persist() else { return }
@@ -432,6 +461,7 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
         let accountStatus = try await container.accountStatus()
         guard started else { return nil }
         guard accountStatus == .available else {
+            canSend = false
             if state.accountRecordName != nil && accountStatus == .noAccount {
                 state.accountChangePending = true
                 _ = persist()
@@ -490,12 +520,15 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
     }
 
     private func persist() -> Bool {
-        guard !storageFailed else { return false }
+        guard !checkpointUnreadable else { return false }
         do {
             try state.write(to: stateURL, photoFiles: photoFiles)
+            storageFailed = false
             lastFetchedAt = state.lastFetchedAt
             lastSentAt = state.lastSentAt
             unreadableCount = state.unreadable.count
+            missingDayCount = state.missingHold?.dayCount ?? 0
+            missingCategoryCount = (state.missingHold?.records.count ?? 0) - missingDayCount
             return true
         } catch {
             storageFailed = true
@@ -515,7 +548,11 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
             fail(error, stop: true)
             return false
         }
+        let applied = state.pendingRemoteUpdate
         state.acknowledgeRemoteUpdate()
+        state.missingHold = state.missingHold?.updating(days: applied.upsertedDays, categories: applied.upsertedCategories) {
+            state.records[$0]?.value != nil
+        }
         return persist()
     }
 
@@ -534,6 +571,15 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
         problem = .accountChanged
     }
 
+    /// Either CloudKit or KVS can receive the account switch first.
+    func pauseForAccountChange() {
+        guard started else { return }
+        state.accountChangePending = true
+        _ = persist()
+        stopEngine()
+        showAccountChange()
+    }
+
     private func showDeletedZone() {
         status = .zoneDeleted
         problem = .zoneDeleted
@@ -549,6 +595,7 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
         } else if let error = error as? CKError {
             switch error.code {
             case .notAuthenticated:
+                canSend = false
                 status = .accountUnavailable
             case .missingEntitlement, .badContainer, .badDatabase, .permissionFailure, .invalidArguments, .serverRejectedRequest:
                 status = .configurationError
@@ -580,9 +627,9 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
         state.hasFetched = true
         state.zoneExists = true
         state.lastFetchedAt = Date.now
-        canSend = true
         clearRetriedError()
         guard persist() else { return }
+        canSend = true
         enqueuePendingChanges()
     }
 
@@ -635,6 +682,18 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
         catch { Logger(subsystem: "dev.gooday.days", category: "CloudLibrarySync").error("Asset cleanup failed: \(error.localizedDescription, privacy: .public)") }
     }
 
+    /// Applies a batch delivered by the engine before its change token advances.
+    func receiveFetchedRecords(_ modifications: [CKRecord], deletions: [CKRecord.ID]) throws {
+        var candidate = state
+        for record in modifications where record.recordID.zoneID == CloudLibraryRecord.zoneID {
+            try candidate.receiveIfReadable(record, appVersion: appVersion)
+        }
+        for id in deletions { candidate.receiveDeletion(id) }
+        state = candidate
+        guard persist(), deliverRemoteUpdate() else { return }
+        enqueuePendingChanges()
+    }
+
     func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
         guard engine === syncEngine, !storageFailed else { return }
         do {
@@ -646,14 +705,10 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
                 switch event.changeType {
                 case .signIn(let user):
                     if state.acceptAccount(user.recordName) { _ = persist(); return }
-                case .signOut, .switchAccounts:
-                    state.accountChangePending = true
-                @unknown default:
-                    state.accountChangePending = true
+                case .signOut, .switchAccounts: break
+                @unknown default: break
                 }
-                _ = persist()
-                stopEngine()
-                showAccountChange()
+                pauseForAccountChange()
             case .fetchedDatabaseChanges(let event):
                 if let deletion = event.deletions.first(where: { $0.zoneID == CloudLibraryRecord.zoneID }) {
                     // After an encrypted-data reset, iCloud expects the data to be uploaded again.
@@ -674,15 +729,7 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
                 if event.modifications.contains(where: { $0.zoneID == CloudLibraryRecord.zoneID }) { state.zoneExists = true }
                 _ = persist()
             case .fetchedRecordZoneChanges(let event):
-                var candidate = state
-                for modification in event.modifications where modification.record.recordID.zoneID == CloudLibraryRecord.zoneID {
-                    try candidate.receiveIfReadable(modification.record, appVersion: appVersion)
-                }
-                for deletion in event.deletions { candidate.receiveDeletion(deletion.recordID) }
-                state = candidate
-                guard persist() else { return }
-                guard deliverRemoteUpdate() else { return }
-                enqueuePendingChanges()
+                try receiveFetchedRecords(event.modifications.map(\.record), deletions: event.deletions.map(\.recordID))
             case .sentRecordZoneChanges(let event):
                 // A sent event completes this batch, including its failed records. Other engines may still be cancelling.
                 for record in event.savedRecords + event.failedRecordSaves.map(\.record) {

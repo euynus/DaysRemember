@@ -66,7 +66,7 @@ xcodebuild archive \
     -archivePath "$archive" \
     CURRENT_PROJECT_VERSION="$build" \
     "${signing[@]}" \
-    2>&1 | tee -a "$output/archive.log" | grep -E '^(\*\*|error:)' || true
+    2>&1 | tee -a "$output/archive.log" | awk '/^(\*\*|error:)/' || step_failed archive "$output/archive.log"
 [[ -d "$archive" ]] || step_failed archive "$output/archive.log"
 
 # Checks that hold for any build of the app found at $1.
@@ -104,7 +104,7 @@ xcodebuild -exportArchive \
     -exportOptionsPlist "$options" \
     -exportPath "$output/export" \
     -allowProvisioningUpdates \
-    2>&1 | tee "$output/export.log" | grep -E '^(\*\*|error:)' || true
+    2>&1 | tee "$output/export.log" | awk '/^(\*\*|error:)/' || step_failed export "$output/export.log"
 ipa="$(find "$output/export" -maxdepth 1 -name '*.ipa' | head -1)"
 [[ -n "$ipa" ]] || step_failed export "$output/export.log"
 
@@ -132,7 +132,7 @@ if [[ "$mode" == "upload" ]]; then
         -exportOptionsPlist "$options" \
         -exportPath "$output/upload" \
         -allowProvisioningUpdates \
-        2>&1 | tee "$output/upload.log" | grep -E '^(\*\*|error:)' || true
+        2>&1 | tee "$output/upload.log" | awk '/^(\*\*|error:)/' || step_failed upload "$output/upload.log"
     grep -q 'EXPORT SUCCEEDED' "$output/upload.log" || step_failed upload "$output/upload.log"
     printf 'Uploaded %s (%s) to App Store Connect\n' "$version" "$build"
 fi

@@ -126,6 +126,21 @@ test("printing shows every section with its final figures", () => {
   assert.match(print, /animation:\s*none/);
 });
 
+test("printing after moving the demo date to today keeps Today on the card", () => {
+  const site = runSite({ lang: "en", motion: true, now: localNoon("2026-10-09"), body: demo() });
+  const count = site.$("[data-demo-card] .figure b");
+  site.intersect(site.$("[data-demo-card]"));
+  site.flushFrames();
+  assert.equal(count.textContent, "3");
+  site.$("#demo-date").value = "2026-10-09";
+  site.$("[data-demo]").dispatchEvent({ type: "input" });
+  assert.equal(count.textContent, "Today");
+  site.window.dispatchEvent({ type: "beforeprint" });
+  assert.equal(count.textContent, "Today");
+  site.flushFrames();
+  assert.equal(count.textContent, "Today");
+});
+
 // As on the app's 已过 face, a one-time day that has passed counts up on lavender, toward its next
 // round number (Milestone.swift), in the app's words for each language.
 test("the demo counts a past one-time day up toward its next round number", () => {

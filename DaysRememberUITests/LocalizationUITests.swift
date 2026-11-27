@@ -17,6 +17,9 @@ final class LocalizationUITests: XCTestCase {
         XCTAssertTrue(localOnly.waitForExistence(timeout: 5))
         XCTAssertEqual(localOnly.label, "Keep on This Device")
         XCTAssertEqual(app.buttons["syncChoice.iCloud"].label, "Sync with iCloud")
+        let backupExplanation = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@", "iCloud device backup may still include")).firstMatch
+        XCTAssertTrue(backupExplanation.exists)
         capture("English sync choice", app: app)
         localOnly.tap()
         let title = "L10n-100% My Day"

@@ -92,4 +92,59 @@ final class LocalCopyDeletionTests: XCTestCase {
             XCTAssertEqual(relaunched.days, [current])
         }
     }
+
+    func testPermanentDeletionCanBeRetriedWhenAnotherBackedUpPhotoIsUnreadable() throws {
+        try withStore { store, defaults, photos in
+            let target = day("Delete permanently")
+            let other = day("Other", photo: Data([1, 2, 3]))
+            try store.restoreBackup(library([target, other]))
+            try store.keepMigrationBackup()
+            try store.restoreBackup(library([target]))
+            let otherFile = try XCTUnwrap(photoFiles(in: photos).first)
+            let url = photos.appending(path: otherFile)
+            try Data([99]).write(to: url, options: .atomic)
+            store.delete(target)
+            let keys = ["deletedDays.v1", "recoveryBackup.v1", "preCloudKitBackup.v1"]
+            let before = keys.map { defaults.data(forKey: $0) }
+
+            XCTAssertFalse(store.permanentlyDeleteDay(id: target.id))
+            XCTAssertNotNil(store.saveError)
+            XCTAssertEqual(store.deletedDays.map(\.id), [target.id])
+            XCTAssertEqual(keys.map { defaults.data(forKey: $0) }, before)
+
+            try XCTUnwrap(other.photoData).write(to: url, options: .atomic)
+            XCTAssertTrue(store.permanentlyDeleteDay(id: target.id))
+            XCTAssertNil(store.saveError)
+            XCTAssertTrue(store.deletedDays.isEmpty)
+            XCTAssertEqual(try DayBackup.decode(store.exportMigrationBackup()).days, [other])
+            try store.restorePreviousBackup()
+            XCTAssertEqual(store.days, [other])
+        }
+    }
+
+    func testClearingInternalCopiesDeletesQuarantinedPhotosAfterRepair() throws {
+        try withStore { store, defaults, photos in
+            let covered = day("Photo", photo: Data([1, 2, 3]))
+            XCTAssertTrue(store.add(covered))
+            let backup = try DayBackup.decode(store.exportBackup())
+            let url = photos.appending(path: try XCTUnwrap(photoFiles(in: photos).first))
+            let damaged = Data([1, 9, 3])
+            try damaged.write(to: url, options: .atomic)
+            let repaired = DayStore(defaults: defaults, photoDirectory: photos)
+            XCTAssertNotNil(repaired.loadError)
+            try repaired.restoreBackup(backup)
+            let files = PhotoFileStore(directory: photos)
+            XCTAssertTrue(files.hasUnreadablePhotos)
+            // Older versions could clear the defaults key but leave the quarantine directory behind.
+            defaults.removeObject(forKey: "unreadableData.v1")
+            XCTAssertTrue(repaired.hasInternalCopies)
+
+            try repaired.clearInternalCopies()
+
+            XCTAssertFalse(files.hasUnreadablePhotos)
+            XCTAssertFalse(repaired.hasInternalCopies)
+            XCTAssertFalse(try files.originalFiles().values.contains(damaged))
+            XCTAssertEqual(DayStore(defaults: defaults, photoDirectory: photos).days, [covered])
+        }
+    }
 }

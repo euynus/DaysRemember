@@ -1,11 +1,24 @@
 import Foundation
 
+protocol SettingsKeyValueStore: AnyObject {
+    func object(forKey key: String) -> Any?
+    func set(_ value: Any?, forKey key: String)
+    func removeObject(forKey key: String)
+    @discardableResult func synchronize() -> Bool
+}
+
+extension NSUbiquitousKeyValueStore: SettingsKeyValueStore {}
+
 @MainActor
 final class ICloudSyncStore {
     static let shared = ICloudSyncStore()
 
     enum Key {
         static let settings = "icloud.settings.v1"
+    }
+
+    enum Change {
+        case values(Set<String>?), settingsDeleted, accountChanged
     }
 
     struct RemoteValue<Value> {
@@ -20,12 +33,28 @@ final class ICloudSyncStore {
         var value: Value
     }
 
-    private let store = NSUbiquitousKeyValueStore.default
-    private let defaults = SharedStorage.defaults
+    private let store: any SettingsKeyValueStore
+    private let defaults: UserDefaults
     private let maxEnvelopeBytes = 950_000
     private var observer: NSObjectProtocol?
-    private var handlers: [UUID: (Set<String>?) -> Void] = [:]
-    private init() {}
+    private var handlers: [UUID: (Change) -> Void] = [:]
+    init(store: any SettingsKeyValueStore = NSUbiquitousKeyValueStore.default,
+         defaults: UserDefaults = SharedStorage.defaults) {
+        self.store = store
+        self.defaults = defaults
+    }
+
+    /// Settings timestamps and unsent edits from a different account must not take
+    /// precedence over the current account's settings.
+    func useAccount(_ account: String, previousAccount: String? = nil) {
+        let key = "icloud.settingsAccount"
+        // Older installations identify the settings' owner through the CloudKit checkpoint.
+        let previous = defaults.string(forKey: key) ?? previousAccount
+        if previous != account && (previous != nil || !defaults.bool(forKey: pendingKey(for: Key.settings))) {
+            clearLocalVersion(for: Key.settings)
+        }
+        defaults.set(account, forKey: key)
+    }
 
     var deviceID: String {
         let key = "icloud.deviceID"
@@ -38,7 +67,7 @@ final class ICloudSyncStore {
     }
 
     @discardableResult
-    func addChangeHandler(_ handler: @escaping (Set<String>?) -> Void) -> UUID {
+    func addChangeHandler(_ handler: @escaping (Change) -> Void) -> UUID {
         startObserving()
         let token = UUID()
         handlers[token] = handler
@@ -48,28 +77,36 @@ final class ICloudSyncStore {
 
     func removeChangeHandler(_ token: UUID) {
         handlers[token] = nil
+        if handlers.isEmpty, let observer {
+            NotificationCenter.default.removeObserver(observer)
+            self.observer = nil
+        }
     }
 
     /// Removes everything this app keeps in iCloud key-value storage: the settings.
     func removeAll() {
         store.removeObject(forKey: Key.settings)
-        defaults.removeObject(forKey: localTimestampKey(for: Key.settings))
+        clearLocalVersion(for: Key.settings)
         store.synchronize()
+    }
+
+    private func clearLocalVersion(for key: String) {
+        defaults.removeObject(forKey: localTimestampKey(for: key))
+        defaults.removeObject(forKey: pendingKey(for: key))
     }
 
     func localTimestamp(for key: String) -> TimeInterval {
         defaults.double(forKey: localTimestampKey(for: key))
     }
 
-    func noteLocalWrite(for key: String, updatedAt: TimeInterval) {
+    func noteLocalWrite(for key: String, updatedAt: TimeInterval, pending: Bool = false) {
         defaults.set(updatedAt, forKey: localTimestampKey(for: key))
+        defaults.set(pending, forKey: pendingKey(for: key))
     }
 
     @discardableResult
     func push<Value: Codable>(_ value: Value, for key: String,
                               updatedAt: TimeInterval = Date.now.timeIntervalSinceReferenceDate) -> Bool {
-        noteLocalWrite(for: key, updatedAt: updatedAt)
-
         let envelope = Envelope(updatedAt: updatedAt, deviceID: deviceID, value: value)
         guard let data = try? JSONEncoder().encode(envelope),
               data.count <= maxEnvelopeBytes else {
@@ -77,12 +114,13 @@ final class ICloudSyncStore {
         }
 
         store.set(data, forKey: key)
+        noteLocalWrite(for: key, updatedAt: updatedAt)
         store.synchronize()
         return true
     }
 
     func remoteValue<Value: Codable>(for key: String, as type: Value.Type = Value.self) -> RemoteValue<Value>? {
-        guard let data = store.data(forKey: key),
+        guard let data = store.object(forKey: key) as? Data,
               let envelope = try? JSONDecoder().decode(Envelope<Value>.self, from: data) else {
             return nil
         }
@@ -94,9 +132,10 @@ final class ICloudSyncStore {
     func reconcile<Value: Codable>(_ value: Value, for key: String, pull: () -> Bool) {
         if pull() { return }
         guard let remote: RemoteValue<Value> = remoteValue(for: key) else {
-            // Never seed an empty/new installation over a not-yet-downloaded account.
-            if localTimestamp(for: key) > 0, store.object(forKey: key) == nil {
-                push(value, for: key)
+            // A timestamp mirrored from a previous sync is not a new edit. In
+            // particular, do not recreate a settings record another device deleted.
+            if defaults.bool(forKey: pendingKey(for: key)), store.object(forKey: key) == nil {
+                push(value, for: key, updatedAt: localTimestamp(for: key))
             }
             return
         }
@@ -114,21 +153,33 @@ final class ICloudSyncStore {
             queue: .main
         ) { [weak self] notification in
             let keys = Self.changedKeys(from: notification)
+            let reason = notification.userInfo?[NSUbiquitousKeyValueStoreChangeReasonKey] as? Int
             Task { @MainActor [weak self] in
-                self?.notifyHandlers(changedKeys: keys)
+                self?.notifyHandlers(changedKeys: keys, reason: reason)
             }
         }
     }
 
-    private func notifyHandlers(changedKeys: Set<String>?) {
-        for handler in handlers.values {
-            handler(changedKeys)
+    private func notifyHandlers(changedKeys: Set<String>?, reason: Int?) {
+        guard !handlers.isEmpty else { return }
+        let change: Change
+        if reason == NSUbiquitousKeyValueStoreAccountChange {
+            change = .accountChanged
+        } else if reason == NSUbiquitousKeyValueStoreServerChange,
+                  changedKeys?.contains(Key.settings) == true, store.object(forKey: Key.settings) == nil {
+            clearLocalVersion(for: Key.settings)
+            change = .settingsDeleted
+        } else {
+            change = .values(changedKeys)
         }
+        for handler in handlers.values { handler(change) }
     }
 
     private func localTimestampKey(for key: String) -> String {
         "icloud.localTimestamp.\(key)"
     }
+
+    private func pendingKey(for key: String) -> String { "icloud.pending.\(key)" }
 
     private nonisolated static func changedKeys(from notification: Notification) -> Set<String>? {
         guard let keys = notification.userInfo?[NSUbiquitousKeyValueStoreChangedKeysKey] as? [String],

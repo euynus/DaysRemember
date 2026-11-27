@@ -691,6 +691,30 @@ final class EditFlowUITests: XCTestCase {
         XCTAssertFalse(app.buttons["记录第一个日子"].exists)
     }
 
+    func testFirstPastDaySavedFromOnboardingIsImmediatelyVisible() {
+        let app = launchApp(arguments: ["--empty-library", "--show-onboarding"])
+        let start = app.buttons["开始记录"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
+        app.buttons["syncChoice.localOnly"].tap()
+
+        let dateButton = app.buttons["dayDatePickerButton"]
+        XCTAssertTrue(dateButton.waitForExistence(timeout: 5))
+        dateButton.tap()
+        app.buttons["4月1日 星期三"].tap()
+        app.buttons["confirmDayDatePicker"].tap()
+        XCTAssertTrue(dateButton.label.contains("2026年4月1日"))
+        let title = app.textFields["日子名称"]
+        title.tap()
+        title.typeText("First memory")
+        app.buttons["saveDayButton"].tap()
+
+        let past = app.buttons["home.face.past"]
+        XCTAssertTrue(past.waitForExistence(timeout: 8))
+        XCTAssertTrue(past.label.contains("1"), past.label)
+        XCTAssertTrue(past.isSelected)
+    }
+
     func testOnboardingDropsADayLinkOpenedDuringIt() {
         let app = launchApp(arguments: ["--empty-library", "--show-onboarding"])
         let start = app.buttons["开始记录"]

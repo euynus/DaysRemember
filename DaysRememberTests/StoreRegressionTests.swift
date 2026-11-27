@@ -1,12 +1,20 @@
 import XCTest
 @testable import DaysRemember
 
+private final class TestSettingsCloud: NSObject, SettingsKeyValueStore {
+    private var values: [String: Any] = [:]
+    func object(forKey key: String) -> Any? { values[key] }
+    func set(_ value: Any?, forKey key: String) { values[key] = value }
+    func removeObject(forKey key: String) { values[key] = nil }
+    func synchronize() -> Bool { true }
+}
+
 @MainActor
 final class StoreRegressionTests: XCTestCase {
     private func withRestoredDefaults(_ body: () throws -> Void) rethrows {
         let standard = UserDefaults.standard
         let sharedKeys = ["days.v2", "categories.v1", "deletedDays.v1", "syncConflicts.v1",
-                          "pendingRestore.v1", "icloud.localTimestamp.icloud.settings.v1"]
+                          "pendingRestore.v1", "icloud.localTimestamp.icloud.settings.v1", "icloud.pending.icloud.settings.v1"]
         let settingsKeys = ["hasOnboarded", "notif.pre7", "notif.pre3", "notif.pre1", "notif.day0",
                             "notif.memory", "notif.moments", "notif.hour", "notif.minute",
                             "notif.greeting.hour", "notif.greeting.minute"]
@@ -313,5 +321,91 @@ final class StoreRegressionTests: XCTestCase {
                 value: remote, updatedAt: timestamp, deviceID: "remote")))
             XCTAssertEqual(settings.notifPre7, !remote.notifPre7)
         }
+    }
+
+    func testDeletedRemoteSettingsAreNotRecreatedByTheirMirroredTimestamp() throws {
+        try withSuite { defaults in
+            let store = TestSettingsCloud()
+            let cloud = ICloudSyncStore(store: store, defaults: defaults)
+            let key = ICloudSyncStore.Key.settings
+            // A same-account upgrade keeps the local comparison clock.
+            defaults.set(5.0, forKey: "icloud.localTimestamp." + key)
+            cloud.useAccount("A", previousAccount: "A")
+            XCTAssertEqual(cloud.localTimestamp(for: key), 5)
+            XCTAssertTrue(cloud.push("old", for: key, updatedAt: 10))
+            store.removeObject(forKey: key)
+            cloud.reconcile("old", for: key) { false }
+            XCTAssertNil(store.object(forKey: key))
+
+            cloud.noteLocalWrite(for: key, updatedAt: 20, pending: true)
+            cloud.reconcile("edited offline", for: key) { false }
+            let uploaded = try XCTUnwrap(cloud.remoteValue(for: key, as: String.self))
+            XCTAssertEqual(uploaded.value, "edited offline")
+            XCTAssertEqual(uploaded.updatedAt, 20)
+        }
+    }
+
+    func testExternalSettingsDeletionCancelsAnAlreadyScheduledUpload() async throws {
+        let suite = "DeletedSettings.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = TestSettingsCloud()
+        let cloud = ICloudSyncStore(store: store, defaults: defaults)
+        let settings = AppSettings(defaults: defaults, cloud: cloud)
+        settings.enableCloudSync(account: "A", onAccountChange: {})
+        defer { settings.disableCloudSync() }
+        let key = ICloudSyncStore.Key.settings
+        XCTAssertTrue(cloud.push(AppSettingsSnapshot(settings: settings), for: key))
+        settings.notificationHour = 21
+        store.removeObject(forKey: key)
+        NotificationCenter.default.post(name: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
+                                        object: store, userInfo: [
+                                            NSUbiquitousKeyValueStoreChangeReasonKey: NSUbiquitousKeyValueStoreServerChange,
+                                            NSUbiquitousKeyValueStoreChangedKeysKey: [key]
+                                        ])
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertNil(store.object(forKey: key))
+        XCTAssertEqual(cloud.localTimestamp(for: key), 0)
+        XCTAssertEqual(settings.notificationHour, 21)
+    }
+
+    func testPausedLibraryCancelsSettingsUploadAndIsolatesTheNextAccount() async throws {
+        let suite = "SettingsPause.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let key = ICloudSyncStore.Key.settings
+        let store = TestSettingsCloud()
+        let cloud = ICloudSyncStore(store: store, defaults: defaults)
+        let settings = AppSettings(defaults: defaults, cloud: cloud)
+        @MainActor func library(_ account: String) throws -> CloudLibrarySync {
+            var state = CloudLibraryState()
+            state.accountRecordName = account
+            let url = directory.appendingPathComponent(account + ".json")
+            try state.write(to: url)
+            let sync = CloudLibrarySync(stateURL: url)
+            CloudSyncControl.connectSettings(settings, to: sync) {}
+            sync.start(days: [], categories: []) { _ in }
+            return sync
+        }
+
+        let first = try library("A")
+        defer { first.stop() }
+        first.zoneFetchFinished(error: nil)
+        settings.notificationHour = 18
+        first.pauseForAccountChange()
+        settings.notificationHour = 19
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertEqual(first.status, .accountChanged)
+        XCTAssertNil(store.object(forKey: key))
+
+        let newAccount = try library("B")
+        defer { newAccount.stop() }
+        XCTAssertNil(store.object(forKey: key), "Starting the library alone cannot upload settings")
+        newAccount.zoneFetchFinished(error: nil)
+        XCTAssertNil(store.object(forKey: key), "The previous account's pending edit stays on the device")
+        XCTAssertEqual(settings.notificationHour, 19)
+        XCTAssertEqual(cloud.localTimestamp(for: key), 0)
     }
 }

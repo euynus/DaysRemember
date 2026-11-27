@@ -48,6 +48,8 @@ struct CloudLibraryState: Codable {
     var lastFetchedAt: Date?
     var lastSentAt: Date?
     var pendingRemoteUpdate = CloudLibraryUpdate()
+    /// Missing from this device, but still held by this account pending a user decision.
+    var missingHold: MissingDaysHold?
     /// Nil when empty, so a checkpoint without any leaves the key out.
     private var unreadableRecords: [String: String]?
 
@@ -77,13 +79,18 @@ struct CloudLibraryState: Codable {
             records[value.recordName] = entry
         }
         if inferDeletions {
-            for name in records.keys where !names.contains(name) && !keeping.contains(name) && records[name]?.value != nil {
-                records[name]?.value = nil
-                records[name]?.revision = UUID().uuidString
-                // A never-sent insertion can be cancelled without deleting anything remotely.
-                let needsDeletion = records[name]?.systemFields != nil || records[name]?.sentRevision != nil
-                records[name]?.dirty = needsDeletion
-            }
+            markDeleted(records.keys.filter { !names.contains($0) && !keeping.contains($0) })
+        }
+    }
+
+    /// Only these named records were deleted. A never-sent insertion just drops out of the queue.
+    mutating func markDeleted(_ names: [String]) {
+        for name in names {
+            guard var entry = records[name], entry.value != nil else { continue }
+            entry.value = nil
+            entry.revision = UUID().uuidString
+            entry.dirty = entry.systemFields != nil || entry.sentRevision != nil
+            records[name] = entry
         }
     }
 
@@ -301,6 +308,10 @@ struct CloudLibraryState: Codable {
 
     /// Treats the server as holding nothing of this device's: every local record is uploaded again.
     mutating func forgetServer() {
+        // These records only existed in the previous account or zone, not in the local library
+        // the user is uploading. Only local records belong in the new upload queue.
+        for name in missingHold?.records ?? [] { records.removeValue(forKey: name) }
+        missingHold = nil
         engineState = nil
         hasFetched = false
         zoneExists = false

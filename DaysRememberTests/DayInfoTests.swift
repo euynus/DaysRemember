@@ -41,6 +41,16 @@ final class DayInfoTests: XCTestCase {
                        cal.startOfDay(for: date(2024, 1, 1)))
     }
 
+    func testElapsedDaysIncludeHistoricalDatesThatSkippedMidnight() {
+        let start = date(1940, 6, 1)
+        let following = date(1940, 6, 2)
+        XCTAssertEqual(CNDate.daysBetween(start, following), 1)
+        XCTAssertEqual(CNDate.daysBetween(following, start), -1)
+        let info = DayInfo.compute(makeDay(date: start), today: date(2026, 11, 27))
+        XCTAssertEqual(info.days, 31_590)
+        XCTAssertEqual(info.elapsedDays, 31_590)
+    }
+
     func testNonRecurringTodayHasZeroDiff() {
         let day = makeDay(date: date(2026, 5, 9))
         let info = DayInfo.compute(day, today: date(2026, 5, 9))

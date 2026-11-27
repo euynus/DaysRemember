@@ -812,6 +812,7 @@ final class CloudLibrarySyncTests: XCTestCase {
             XCTAssertEqual(sync.missingDayCount, 0)
             persisted = try CloudLibraryState.read(from: url)
             XCTAssertFalse(persisted.records[CloudLibraryRecord.day(days[0]).recordName]?.dirty ?? true)
+            XCTAssertNil(persisted.missingHold)
         }
     }
 
@@ -828,7 +829,7 @@ final class CloudLibrarySyncTests: XCTestCase {
 
             let sync = CloudLibrarySync(stateURL: url)
             sync.start(days: [], categories: []) { _ in }
-            sync.confirmMissingDeletions()
+            sync.confirmMissingDeletions(sync.missingRecordNames)
             XCTAssertEqual(sync.missingDayCount, 0)
             let persisted = try CloudLibraryState.read(from: url)
             for day in days {
@@ -836,6 +837,125 @@ final class CloudLibrarySyncTests: XCTestCase {
                 XCTAssertNil(entry?.value)
                 XCTAssertTrue(entry?.dirty == true)
             }
+        }
+    }
+
+    func testConfirmingMissingDaysPreservesAnInterveningFetch() throws {
+        try verifyInterveningFetch(relaunch: false)
+    }
+
+    func testFourRemainingMissingDaysStillRequireConfirmationAfterRelaunch() throws {
+        try verifyInterveningFetch(relaunch: true)
+    }
+
+    private func verifyInterveningFetch(relaunch: Bool) throws {
+        try withDirectory { directory in
+            let missing = (1...5).map { day("missing-\($0)") }
+            let kept = day("kept")
+            var state = CloudLibraryState()
+            for value in missing + [kept] { try state.receive(record(value, directory: directory)) }
+            state.acknowledgeRemoteUpdate()
+            state.hasFetched = true
+            state.accountChangePending = true
+            let url = directory.appending(path: "state.json")
+            try state.write(to: url)
+
+            var sync = CloudLibrarySync(stateURL: url)
+            defer { sync.stop() }
+            var applied = CloudLibraryUpdate()
+            sync.start(days: [kept], categories: []) { applied = $0 }
+            XCTAssertEqual(sync.missingDayCount, 5)
+
+            let presented = sync.missingRecordNames
+            let added = day("new")
+            let edited = day("kept", title: "Updated on the other device")
+            let returned = day("missing-1", title: "Returned during confirmation")
+            try sync.receiveFetchedRecords([added, edited, returned].map { try record($0, directory: directory) },
+                                           deletions: [])
+            XCTAssertEqual(Set(applied.upsertedDays.map(\.id)), [added.id, edited.id, returned.id])
+            XCTAssertEqual(sync.missingDayCount, 4)
+            if relaunch {
+                sync = CloudLibrarySync(stateURL: url)
+                sync.start(days: [added, edited, returned], categories: []) { _ in }
+                XCTAssertEqual(sync.missingDayCount, 4)
+            }
+            let expected = Set(missing.dropFirst().map { CloudLibraryRecord.day($0).recordName })
+            XCTAssertEqual(Set(sync.missingRecordNames), expected)
+            let before = try CloudLibraryState.read(from: url)
+            XCTAssertEqual(Set(before.missingHold?.records ?? []), expected)
+            XCTAssertFalse(before.records.values.contains { $0.value == nil && $0.dirty })
+            sync.confirmMissingDeletions(relaunch ? sync.missingRecordNames : presented)
+
+            let saved = try CloudLibraryState.read(from: url)
+            XCTAssertNil(saved.missingHold)
+            XCTAssertEqual(Set(saved.records.values.filter { $0.dirty && $0.value == nil }.map(\.id)),
+                           Set(missing.dropFirst().map(\.id)))
+            for value in [added, edited, returned] {
+                let entry = try XCTUnwrap(saved.records[CloudLibraryRecord.day(value).recordName])
+                XCTAssertEqual(entry.value, .day(value))
+                XCTAssertFalse(entry.dirty)
+            }
+        }
+    }
+
+    func testConfirmingANewAccountDropsHeldRecordsWhileTheSameAccountKeepsThem() throws {
+        try withDirectory { directory in
+            let local = day("present"), absent = day("only-in-previous-account")
+            let absentName = CloudLibraryRecord.day(absent).recordName
+            var state = CloudLibraryState()
+            XCTAssertTrue(state.acceptAccount("previous-account"))
+            for value in [local, absent] { try state.receive(record(value, directory: directory)) }
+            state.acknowledgeRemoteUpdate()
+            state.missingHold = MissingDaysHold(missing: [absentName])
+            state.accountChangePending = true
+            XCTAssertTrue(state.acceptAccount("previous-account", confirmed: true))
+            XCTAssertEqual(state.missingHold?.records, [absentName])
+
+            XCTAssertTrue(state.acceptAccount("new-account", confirmed: true))
+            XCTAssertNil(state.missingHold)
+            XCTAssertNil(state.records[absentName])
+            XCTAssertEqual(state.records[CloudLibraryRecord.day(local).recordName]?.dirty, true)
+        }
+    }
+
+    func testCategoryOnlyHoldRemainsVisibleAndActionableWhenTheDayReturns() throws {
+        try withDirectory { directory in
+            let returned = day("returned")
+            let category = CategoryDefinition(id: "custom.held", name: "Held", icon: "tag", colorToken: .sage, isSystem: false)
+            let cloudCategory = CloudLibraryRecord.category(category)
+            var state = CloudLibraryState()
+            try state.receive(record(returned, directory: directory))
+            try state.receive(cloudCategory.makeRecord(systemFields: nil, revision: "category", assetDirectory: directory))
+            state.acknowledgeRemoteUpdate()
+            state.hasFetched = true
+            state.accountChangePending = true
+            let url = directory.appending(path: "state.json")
+            try state.write(to: url)
+            var sync = CloudLibrarySync(stateURL: url)
+            defer { sync.stop() }
+            sync.start(days: [], categories: []) { _ in }
+            @MainActor func checkMessage(days: Int) {
+                for (language, expected) in [("en", "\(days) in Days, 1 in Categories"),
+                                             ("zh-Hans", "日子 \(days) 个，分类 1 个"),
+                                             ("zh-Hant", "日子 \(days) 個，分類 1 個")] {
+                    withLanguage(language) {
+                        XCTAssertTrue(sync.missingMessage?.contains(expected) == true, language)
+                        XCTAssertNotNil(sync.attentionSummary)
+                    }
+                }
+            }
+            checkMessage(days: 1)
+
+            sync.updateLocal(days: [returned], categories: [])
+            sync = CloudLibrarySync(stateURL: url)
+            sync.start(days: [returned], categories: []) { _ in }
+            checkMessage(days: 0)
+            XCTAssertEqual(sync.missingRecordNames, [cloudCategory.recordName])
+            sync.confirmMissingDeletions(sync.missingRecordNames)
+            XCTAssertNil(sync.missingMessage)
+            let saved = try CloudLibraryState.read(from: url)
+            XCTAssertNil(saved.missingHold)
+            XCTAssertEqual(saved.records.values.filter { $0.dirty && $0.value == nil }.map(\.id), [category.id])
         }
     }
 
@@ -860,7 +980,7 @@ final class CloudLibrarySyncTests: XCTestCase {
             XCTAssertNil(sync.missingMessage)
 
             // With nothing held, confirming has nothing to delete.
-            sync.confirmMissingDeletions()
+            sync.confirmMissingDeletions(sync.missingRecordNames)
             let persisted = try CloudLibraryState.read(from: url)
             for day in days { XCTAssertNotNil(persisted.records[CloudLibraryRecord.day(day).recordName]?.value) }
         }
@@ -872,6 +992,8 @@ final class CloudLibrarySyncTests: XCTestCase {
             try Data("not a checkpoint".utf8).write(to: url)
             let sync = CloudLibrarySync(stateURL: url)
             XCTAssertTrue(sync.checkpointUnreadable)
+            sync.updateLocal(days: [day("edit while unreadable")], categories: [])
+            XCTAssertEqual(try Data(contentsOf: url), Data("not a checkpoint".utf8))
             withLanguage("zh-Hans") { XCTAssertEqual(sync.attentionSummary, "需要处理") }
             try sync.resetUnreadableCheckpoint()
             XCTAssertFalse(sync.checkpointUnreadable)
@@ -880,6 +1002,38 @@ final class CloudLibrarySyncTests: XCTestCase {
             sync.updateLocal(days: [day()], categories: [])
             XCTAssertEqual(sync.status, .pending)
             XCTAssertTrue(try CloudLibraryState.read(from: url).hasPendingChanges)
+        }
+    }
+
+    func testRetryAfterCheckpointWriteFailureKeepsSubsequentLocalEdits() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let parent = directory.appendingPathComponent("checkpoint")
+        let url = parent.appendingPathComponent("state.json")
+        var initial = CloudLibraryState()
+        initial.zoneWasDeleted = true // Even a signed device must not connect to CloudKit in this test.
+        try initial.write(to: url)
+        let sync = CloudLibrarySync(stateURL: url)
+        defer { sync.stop() }
+        try FileManager.default.removeItem(at: parent)
+        try Data().write(to: parent)
+        let first = day("first"), second = day("second")
+        sync.start(days: [first], categories: []) { _ in }
+        XCTAssertEqual(sync.status, .failed)
+        XCTAssertFalse(sync.checkpointUnreadable)
+        var edited = first
+        edited.title = "Edited after storage failed"
+        sync.updateLocal(days: [edited, second], categories: [])
+        try FileManager.default.removeItem(at: parent)
+        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+
+        await sync.syncNow()
+        let saved = try CloudLibraryState.read(from: url)
+        for value in [edited, second] {
+            let entry = try XCTUnwrap(saved.records[CloudLibraryRecord.day(value).recordName])
+            XCTAssertEqual(entry.value, .day(value))
+            XCTAssertTrue(entry.dirty)
         }
     }
 

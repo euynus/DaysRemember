@@ -430,7 +430,7 @@ func scenes(_ assets: Assets) -> [Scene] {
         let head = easeOut(progress(t, from: 0.5, over: 0.8))
         canvas.layer(alpha: head, offset: CGPoint(x: 0, y: 30 * (1 - head))) {
             canvas.text(canvas.attributed("不收集任何数据", sansBold(76), card), y: 1030)
-            canvas.text(canvas.attributed("日子、照片和设置只保存在\n你的设备和你自己的 iCloud 中", sans(42), NSColor(hex: 0xE3E1E8),
+            canvas.text(canvas.attributed("你选择是否跨设备同步\n开发者无法读取你的日子和照片", sans(42), NSColor(hex: 0xE3E1E8),
                                           lineHeight: 66), y: 1150)
         }
         let labels = promises.map { canvas.attributed($0, sansBold(34), card) }

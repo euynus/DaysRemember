@@ -78,8 +78,33 @@ final class CategoryDraftTests: XCTestCase {
 
         var draft = CategoryDraft(editing: friends)
         draft.name = " 老朋友 "
-        XCTAssertTrue(store.updateCategory(try XCTUnwrap(draft.edited)))
+        var remote = friends
+        remote.icon = "star"
+        remote.colorToken = .rose
+        try store.applyCloudUpdate(CloudLibraryUpdate(upsertedCategories: [remote]))
+        let versionsBeforeSave = store.syncConflicts
+        XCTAssertTrue(store.updateCategory(try XCTUnwrap(draft.edited), editedFrom: draft.original))
         XCTAssertEqual(store.category(for: friends.id).name, "老朋友")
+        XCTAssertEqual(store.category(for: friends.id).icon, "star")
+        XCTAssertEqual(store.category(for: friends.id).colorToken, .rose)
         XCTAssertEqual(store.days.first?.categoryLabel, "老朋友")
+        XCTAssertEqual(store.syncConflicts, versionsBeforeSave)
+    }
+
+    func testSavingOverAConcurrentRenamePreservesTheRemoteVersionAcrossRelaunch() throws {
+        let suite = "CategoryDraftTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = DayStore(defaults: defaults)
+        store.categories.append(friends)
+        var draft = CategoryDraft(editing: friends)
+        draft.name = "Local"
+        var remote = friends
+        remote.name = "Remote"
+        try store.applyCloudUpdate(CloudLibraryUpdate(upsertedCategories: [remote]))
+        XCTAssertTrue(store.updateCategory(try XCTUnwrap(draft.edited), editedFrom: draft.original))
+        let reopened = DayStore(defaults: defaults)
+        XCTAssertEqual(reopened.category(for: friends.id).name, "Local")
+        XCTAssertEqual(reopened.syncConflicts.filter { $0.record == .category(remote) }.count, 1)
     }
 }

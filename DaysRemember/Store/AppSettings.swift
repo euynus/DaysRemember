@@ -23,16 +23,17 @@ final class AppSettings {
     /// snapshot, since one device turning sync off mustn't turn it off on the others.
     var syncChoice: SyncChoice? { didSet { defaults.set(syncChoice?.rawValue, forKey: "sync.choice.v1") } }
 
-    @ObservationIgnored private let defaults = UserDefaults.standard
-    @ObservationIgnored private let cloud = ICloudSyncStore.shared
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let cloud: ICloudSyncStore
     @ObservationIgnored private var cloudSyncEnabled = false
     @ObservationIgnored private var cloudChangeToken: UUID?
     @ObservationIgnored private var pushTask: Task<Void, Never>?
     @ObservationIgnored private var isApplyingCloudChange = false
     @ObservationIgnored private var onCloudSettingsApplied: (() -> Void)?
 
-    init() {
-        let d = UserDefaults.standard
+    init(defaults d: UserDefaults = .standard, cloud: ICloudSyncStore = .shared) {
+        defaults = d
+        self.cloud = cloud
         hasOnboarded = d.object(forKey: "hasOnboarded") as? Bool ?? false
         notifPre7 = d.object(forKey: "notif.pre7") as? Bool ?? true
         notifPre3 = d.object(forKey: "notif.pre3") as? Bool ?? true
@@ -50,13 +51,25 @@ final class AppSettings {
     private func persist(_ value: Bool, _ key: String) { defaults.set(value, forKey: key) }
     private func persist(_ value: Int, _ key: String) { defaults.set(value, forKey: key) }
 
-    func enableCloudSync(onRemoteApply: @escaping () -> Void = {}) {
+    func enableCloudSync(account: String, previousAccount: String? = nil, onAccountChange: @escaping () -> Void,
+                         onRemoteApply: @escaping () -> Void = {}) {
         onCloudSettingsApplied = onRemoteApply
         guard !cloudSyncEnabled else { return }
+        cloud.useAccount(account, previousAccount: previousAccount)
         cloudSyncEnabled = true
-        cloudChangeToken = cloud.addChangeHandler { [weak self] changedKeys in
-            guard changedKeys == nil || changedKeys?.contains(ICloudSyncStore.Key.settings) == true else { return }
-            self?.pullSettingsIfNewer()
+        cloudChangeToken = cloud.addChangeHandler { [weak self] change in
+            switch change {
+            case .accountChanged:
+                self?.disableCloudSync()
+                onAccountChange()
+            case .settingsDeleted:
+                self?.pushTask?.cancel()
+                self?.pushTask = nil
+            case .values(let keys):
+                if keys == nil || keys?.contains(ICloudSyncStore.Key.settings) == true {
+                    self?.pullSettingsIfNewer()
+                }
+            }
         }
         reconcileSettingsWithCloud()
     }
@@ -76,7 +89,7 @@ final class AppSettings {
     private func scheduleCloudPush() {
         guard !isApplyingCloudChange else { return }
         let updatedAt = Date.now.timeIntervalSinceReferenceDate
-        cloud.noteLocalWrite(for: ICloudSyncStore.Key.settings, updatedAt: updatedAt)
+        cloud.noteLocalWrite(for: ICloudSyncStore.Key.settings, updatedAt: updatedAt, pending: true)
         guard cloudSyncEnabled else { return }
         pushTask?.cancel()
         pushTask = Task { [weak self] in

@@ -649,14 +649,6 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "版本" } }
       }
     },
-    "日子、照片和设置只保存在这台设备和你自己的 iCloud 中，不会上传给开发者。" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your days, photos, and settings stay on this device and in your own iCloud. Nothing is sent to the developer." } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "日子、照片和设置只保存在这台设备和你自己的 iCloud 中，不会上传给开发者。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "日子、照片和設定只儲存在這台裝置和你自己的 iCloud 中，不會上傳給開發者。" } }
-      }
-    },
     "删除后会取消它的待提醒；30 天内可在「我的 › 数据与同步 › 最近删除」中恢复。" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -713,12 +705,12 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "關於提醒排程" } }
       }
     },
-    "最近删除和同步保留版本保留 30 天。它们与本机副本都只保存在这台设备。" : {
+    "最近删除和同步保留版本在本机保留 30 天。它们和本机副本用于在这台设备上恢复数据，不参与跨设备同步。" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Recently deleted days and saved sync versions are kept for 30 days. They and the local copy are stored only on this device." } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "最近删除和同步保留版本保留 30 天。它们与本机副本都只保存在这台设备。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "最近刪除和同步保留版本保留 30 天。它們與本機副本都只儲存在這台裝置。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Recently deleted days and saved sync versions are kept for 30 days. These records and the local copy are available for recovery on this device and do not sync between devices." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "最近删除和同步保留版本在本机保留 30 天。它们和本机副本用于在这台设备上恢复数据，不参与跨设备同步。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "最近刪除和同步保留版本在本機保留 30 天。這些記錄和本機副本可用來在這台裝置上還原資料，不參與跨裝置同步。" } }
       }
     },
     "除夕" : {
@@ -4372,25 +4364,25 @@
         }
       }
     },
-    "将替换当前日子和分类，并同步到其他设备。当前数据会留为新的本机副本。" : {
+    "将替换当前日子和分类。当前数据会留为新的本机副本。开启同步时，更改也会同步到其他设备。" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your current days and categories will be replaced and synced to other devices. Your current data will be kept as a new local copy."
+            "value" : "Your current days and categories will be replaced and kept as a new local copy. If sync is on, the changes will sync to your other devices."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将替换当前日子和分类，并同步到其他设备。当前数据会留为新的本机副本。"
+            "value" : "将替换当前日子和分类。当前数据会留为新的本机副本。开启同步时，更改也会同步到其他设备。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "將取代目前的日子和分類，並同步到其他裝置。目前的資料會保留為新的本機副本。"
+            "value" : "將取代目前的日子和分類。目前的資料會保留為新的本機副本。開啟同步時，變更也會同步到其他裝置。"
           }
         }
       }
@@ -4890,25 +4882,25 @@
         }
       }
     },
-    "当前 %lld 个日子将被备份中的 %lld 个日子替换，并同步到其他设备。替换前会保留本机副本。" : {
+    "当前 %lld 个日子将被备份中的 %lld 个日子替换。替换前会保留本机副本。开启同步时，更改也会同步到其他设备。" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This will replace the days on this device (%1$lld) with the days in this backup (%2$lld) and sync them to your other devices. A local copy is kept first."
+            "value" : "This will replace the days on this device (%1$lld) with the days in this backup (%2$lld). A local copy is kept first. If sync is on, the changes will sync to your other devices."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "当前 %lld 个日子将被备份中的 %lld 个日子替换，并同步到其他设备。替换前会保留本机副本。"
+            "value" : "当前 %lld 个日子将被备份中的 %lld 个日子替换。替换前会保留本机副本。开启同步时，更改也会同步到其他设备。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目前的 %lld 個日子將被備份中的 %lld 個日子取代，並同步到其他裝置。取代前會保留本機副本。"
+            "value" : "目前的 %lld 個日子將被備份中的 %lld 個日子取代。取代前會保留本機副本。開啟同步時，變更也會同步到其他裝置。"
           }
         }
       }
@@ -11272,6 +11264,98 @@
         }
       }
     },
+    "这台设备缺少已同步到 iCloud 的记录（日子 %lld 个，分类 %lld 个）。为防误删，删除暂未同步到其他设备。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some iCloud records are missing from this device (%1$lld in Days, %2$lld in Categories). Their deletion is paused on your other devices."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台设备缺少已同步到 iCloud 的记录（日子 %lld 个，分类 %lld 个）。为防误删，删除暂未同步到其他设备。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台裝置缺少已同步到 iCloud 的紀錄（日子 %1$lld 個，分類 %2$lld 個）。為免誤刪，刪除暫未同步到其他裝置。"
+          }
+        }
+      }
+    },
+    "从 iCloud 恢复这些记录" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore These Records from iCloud"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从 iCloud 恢复这些记录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從 iCloud 還原這些紀錄"
+          }
+        }
+      }
+    },
+    "在所有设备上删除这些记录？" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete these records on all devices?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在所有设备上删除这些记录？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在所有裝置上刪除這些紀錄？"
+          }
+        }
+      }
+    },
+    "其他设备会收到删除。被删除的日子会移到「最近删除」，被删除的分类会保留在「同步保留版本」中，期限均为 30 天。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your other devices will also receive these deletions. Deleted days will stay in Recently Deleted and deleted categories in Saved Sync Versions for 30 days."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他设备会收到删除。被删除的日子会移到「最近删除」，被删除的分类会保留在「同步保留版本」中，期限均为 30 天。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他裝置會收到刪除。被刪除的日子會移至「最近刪除」，被刪除的分類會保留在「同步保留版本」中，期限均為 30 天。"
+          }
+        }
+      }
+    },
     "从 iCloud 恢复这些日子" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12054,25 +12138,25 @@
         }
       }
     },
-    "若选择「仅本机使用」，所有记录将只保存在当前这台设备上。" : {
+    "「仅本机使用」会关闭时光的跨设备同步。如果你允许 iOS 备份时光，iCloud 设备备份仍可能包含本机数据。" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose “Keep on This Device” to store everything on this device only."
+            "value" : "Keep on This Device turns off syncing between devices. If you allow iOS to back up Days Remember, your iCloud device backup may still include its local data."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "若选择「仅本机使用」，所有记录将只保存在当前这台设备上。"
+            "value" : "「仅本机使用」会关闭时光的跨设备同步。如果你允许 iOS 备份时光，iCloud 设备备份仍可能包含本机数据。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "若選擇「僅本機使用」，所有記錄將只儲存在目前這台裝置上。"
+            "value" : "「僅本機使用」會關閉時光的跨裝置同步。如果你允許 iOS 備份時光，iCloud 裝置備份仍可能包含本機資料。"
           }
         }
       }
@@ -12146,25 +12230,25 @@
         }
       }
     },
-    "仅本机" : {
+    "同步已关闭" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This Device Only"
+            "value" : "Sync Off"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "仅本机"
+            "value" : "同步已关闭"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "僅本機"
+            "value" : "同步已關閉"
           }
         }
       }
@@ -12307,25 +12391,25 @@
         }
       }
     },
-    "将从你的 iCloud 中删除时光的日子、分类、照片和设置，并让这台设备改为仅本机使用。本机日子不受影响；其他设备保留各自的日子，但会暂停同步。删除后无法撤销。" : {
+    "将删除时光同步到 iCloud 的日子、分类、照片和设置。各设备保留本机日子。这台设备关闭同步，其他设备暂停同步。iCloud 设备备份由 iOS 单独管理。删除后无法撤销。" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Days Remember’s days, categories, photos and settings will be deleted from your iCloud, and this device will keep its days on this device only. The days on this device stay; your other devices keep theirs but pause syncing. This can’t be undone."
+            "value" : "This permanently deletes the days, categories, photos, and settings synced to iCloud. Each device keeps its days. This device turns off sync and the others pause syncing. iOS manages iCloud device backups separately."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将从你的 iCloud 中删除时光的日子、分类、照片和设置，并让这台设备改为仅本机使用。本机日子不受影响；其他设备保留各自的日子，但会暂停同步。删除后无法撤销。"
+            "value" : "将删除时光同步到 iCloud 的日子、分类、照片和设置。各设备保留本机日子。这台设备关闭同步，其他设备暂停同步。iCloud 设备备份由 iOS 单独管理。删除后无法撤销。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "將從你的 iCloud 中刪除時光的日子、分類、照片和設定，並讓這台裝置改為僅本機使用。本機日子不受影響；其他裝置保留各自的日子，但會暫停同步。刪除後無法復原。"
+            "value" : "將刪除時光同步到 iCloud 的日子、分類、照片和設定。各台裝置保留本機日子。這台裝置關閉同步，其他裝置暫停同步。iCloud 裝置備份由 iOS 單獨管理。刪除後無法復原。"
           }
         }
       }
@@ -12376,48 +12460,25 @@
         }
       }
     },
-    "仅本机使用：内容只保存在这台设备上，不会上传到 iCloud。" : {
+    "已删除同步到 iCloud 的数据，并关闭了这台设备的同步。" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kept on this device: everything is stored here only and nothing is uploaded to iCloud."
+            "value" : "Your synced data has been deleted from iCloud. Sync is now off on this device."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "仅本机使用：内容只保存在这台设备上，不会上传到 iCloud。"
+            "value" : "已删除同步到 iCloud 的数据，并关闭了这台设备的同步。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "僅本機使用：內容只儲存在這台裝置上，不會上傳到 iCloud。"
-          }
-        }
-      }
-    },
-    "iCloud 中的数据已删除，这台设备已改为仅本机使用。" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your data in iCloud has been deleted, and this device now keeps its days on this device only."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloud 中的数据已删除，这台设备已改为仅本机使用。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloud 中的資料已刪除，這台裝置已改為僅本機使用。"
+            "value" : "已刪除同步到 iCloud 的資料，並關閉了這台裝置的同步。"
           }
         }
       }
@@ -12560,25 +12621,25 @@
         }
       }
     },
-    "日子、照片和设置只保存在这台设备上，不会上传给开发者。" : {
+    "开发者无法访问你的日子、照片和设置。如果你允许 iOS 备份时光，iCloud 设备备份可能包含本机数据。" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your days, photos, and settings stay on this device. Nothing is sent to the developer."
+            "value" : "The developer cannot access your days, photos, or settings. If you allow iOS to back up Days Remember, your iCloud device backup may include its local data."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "日子、照片和设置只保存在这台设备上，不会上传给开发者。"
+            "value" : "开发者无法访问你的日子、照片和设置。如果你允许 iOS 备份时光，iCloud 设备备份可能包含本机数据。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "日子、照片和設定只儲存在這台裝置上，不會上傳給開發者。"
+            "value" : "開發者無法存取你的日子、照片和設定。如果你允許 iOS 備份時光，iCloud 裝置備份可能包含本機資料。"
           }
         }
       }

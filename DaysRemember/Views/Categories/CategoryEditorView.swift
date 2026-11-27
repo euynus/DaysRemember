@@ -155,7 +155,7 @@ struct CategoryEditorView: View {
 
     private func save() {
         if let edited = draft.edited {
-            finishSaving(store.updateCategory(edited))
+            finishSaving(store.updateCategory(edited, editedFrom: draft.original))
         } else {
             store.addCategory(name: draft.name, icon: draft.icon, colorToken: draft.colorToken)
             finishSaving(store.saveError == nil)

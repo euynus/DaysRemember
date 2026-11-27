@@ -32,11 +32,23 @@ enum CloudSyncControl {
     }
 
     private static func start(store: DayStore, settings: AppSettings) {
+        connectSettings(settings, to: .shared) { [weak store] in store?.rescheduleNotifications() }
         store.enableCloudSync()
-        settings.enableCloudSync {
-            store.rescheduleNotifications()
-        }
         UIApplication.shared.registerForRemoteNotifications()
+    }
+
+    static func connectSettings(_ settings: AppSettings, to library: CloudLibrarySync,
+                                onRemoteApply: @escaping () -> Void) {
+        let checkpointAccount = library.checkpointAccount
+        library.onSettingsAccountChange = { [weak settings, weak library] account in
+            if let account, let library {
+                settings?.enableCloudSync(account: account, previousAccount: checkpointAccount,
+                                          onAccountChange: library.pauseForAccountChange,
+                                          onRemoteApply: onRemoteApply)
+            } else {
+                settings?.disableCloudSync()
+            }
+        }
     }
 
     /// UI tests, screenshots and unit tests never reach iCloud.

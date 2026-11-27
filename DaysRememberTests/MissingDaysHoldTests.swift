@@ -9,36 +9,34 @@ final class MissingDaysHoldTests: XCTestCase {
     private func name(_ day: Day) -> String { CloudLibraryRecord.day(day).recordName }
 
     func testNothingMissingHoldsNothing() {
-        XCTAssertNil(MissingDaysHold(missing: [], days: [day("a")], categories: []))
+        XCTAssertNil(MissingDaysHold(missing: []))
     }
 
     func testTheNoticeCountsOnlyDays() throws {
         let category = CategoryDefinition(id: "custom.c", name: "C", icon: "tag", colorToken: .sage, isSystem: false)
         let hold = try XCTUnwrap(MissingDaysHold(
-            missing: [name(day("a")), name(day("b")), CloudLibraryRecord.category(category).recordName],
-            days: [], categories: []))
+            missing: [name(day("a")), name(day("b")), CloudLibraryRecord.category(category).recordName]))
         XCTAssertEqual(hold.dayCount, 2)
     }
 
     func testADayBackInTheLibraryLeavesTheHold() throws {
         let a = day("a"), b = day("b")
-        let hold = try XCTUnwrap(MissingDaysHold(missing: [name(a), name(b)], days: [], categories: []))
+        let hold = try XCTUnwrap(MissingDaysHold(missing: [name(a), name(b)]))
         let next = try XCTUnwrap(hold.updating(days: [a, day("new")], categories: []) { _ in true })
         XCTAssertEqual(next.records, [name(b)])
-        XCTAssertEqual(next.days.map(\.id), ["a", "new"], "Confirming sends the latest snapshot")
     }
 
     func testADayICloudNoLongerHoldsLeavesTheHold() throws {
         let a = day("a"), b = day("b")
-        let hold = try XCTUnwrap(MissingDaysHold(missing: [name(a), name(b)], days: [], categories: []))
+        let hold = try XCTUnwrap(MissingDaysHold(missing: [name(a), name(b)]))
         let next = try XCTUnwrap(hold.updating(days: [], categories: []) { $0 != self.name(a) })
         XCTAssertEqual(next.records, [name(b)])
     }
 
     func testTheHoldEndsOnceNothingIsLeft() throws {
         let a = day("a")
-        let hold = try XCTUnwrap(MissingDaysHold(missing: [name(a)], days: [], categories: []))
+        let hold = try XCTUnwrap(MissingDaysHold(missing: [name(a)]))
         XCTAssertNil(hold.updating(days: [a], categories: []) { _ in true },
-                     "Nothing is held, so the library snapshot isn't kept either")
+                     "A resolved hold no longer needs confirmation")
     }
 }
