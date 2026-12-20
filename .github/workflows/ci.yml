@@ -20,10 +20,8 @@ concurrency:
 jobs:
   test:
     name: Tests and Release Build
-    # The self-hosted Mac runs pushes to main, and manual runs that ask for it; pull requests and
-    # other branches run on GitHub's Mac. (The repository is public: a fork's pull request must
-    # never reach a personal machine.)
-    runs-on: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.self_hosted)) && fromJSON('["self-hosted", "macOS", "ARM64"]') || 'macos-26' }}
+    # Automatic runs must work without a personal Mac online. Only a manual dispatch can opt in.
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.self_hosted && fromJSON('["self-hosted", "macOS", "ARM64"]') || 'macos-26' }}
     timeout-minutes: 75
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
