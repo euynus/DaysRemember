@@ -33,9 +33,7 @@ struct MeView: View {
                 sectionTitle(String(localized: "提醒", bundle: AppLocalization.bundle, locale: AppLocalization.locale))
                 MeGroup {
                     NavigationLink(value: MeRoute.reminders) {
-                        MeRowLabel(title: String(localized: "提醒设置", bundle: AppLocalization.bundle, locale: AppLocalization.locale),
-                                   systemImage: "bell", tint: Theme.noteYellow, ink: Theme.catLife,
-                                   value: reminderSummary)
+                        ReminderSettingsLabel()
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("me.reminders")
@@ -100,12 +98,6 @@ struct MeView: View {
         }
     }
 
-    private var reminderSummary: String {
-        let time = NotificationManager.notificationTime(hour: settings.notificationHour,
-                                                        minute: settings.notificationMinute)
-        return String(localized: "每天 \(CNDate.time(hour: time.hour, minute: time.minute))", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
-    }
-
     // MARK: Rows
 
     private func sectionTitle(_ title: String) -> some View {
@@ -134,5 +126,17 @@ struct MeView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(identifier)
+    }
+}
+
+/// Observe the schedule in the label itself, including a permission read after the link appears.
+private struct ReminderSettingsLabel: View {
+    private let manager = NotificationManager.shared
+
+    var body: some View {
+        MeRowLabel(title: String(localized: "提醒设置", bundle: AppLocalization.bundle, locale: AppLocalization.locale),
+                   systemImage: "bell", tint: Theme.noteYellow, ink: Theme.catLife,
+                   value: manager.scheduleSummary)
+            .task { await manager.refresh() }
     }
 }

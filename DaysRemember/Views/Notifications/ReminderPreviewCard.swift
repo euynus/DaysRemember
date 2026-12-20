@@ -23,7 +23,7 @@ struct ReminderPreviewCard: View {
                         .font(Theme.sans(12))
                         .foregroundStyle(Theme.accent)
                 }
-                Text(next?.request.content.body ?? emptyScheduleTitle)
+                Text(next?.request.content.body ?? manager.scheduleSummary)
                     .font(Theme.sans(19, weight: .medium))
                     .foregroundStyle(Theme.ink)
                 if let next {
@@ -45,16 +45,21 @@ struct ReminderPreviewCard: View {
         .overlay(alignment: .bottom) { RowDivider() }
     }
 
-    private var emptyScheduleTitle: String {
-        guard let status = manager.authorizationStatus else { return String(localized: "正在读取系统提醒…", bundle: AppLocalization.bundle, locale: AppLocalization.locale) }
-        if status == .notDetermined { return String(localized: "尚未授权通知", bundle: AppLocalization.bundle, locale: AppLocalization.locale) }
-        if status == .denied { return String(localized: "通知权限已关闭", bundle: AppLocalization.bundle, locale: AppLocalization.locale) }
-        return NotificationManager.canDeliver(status)
-            ? String(localized: "暂未安排提醒", bundle: AppLocalization.bundle, locale: AppLocalization.locale) : String(localized: "暂时无法确认通知权限", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
-    }
-
     private var reminderDateFormat: Date.FormatStyle {
         Date.FormatStyle(date: .abbreviated, time: .shortened, locale: AppLocalization.locale,
                          calendar: CNDate.calendar, timeZone: CNDate.calendar.timeZone)
+    }
+}
+
+extension NotificationManager {
+    var scheduleSummary: String {
+        guard let status = authorizationStatus else { return String(localized: "正在读取系统提醒…", bundle: AppLocalization.bundle, locale: AppLocalization.locale) }
+        if status == .notDetermined { return String(localized: "尚未授权通知", bundle: AppLocalization.bundle, locale: AppLocalization.locale) }
+        if status == .denied { return String(localized: "通知权限已关闭", bundle: AppLocalization.bundle, locale: AppLocalization.locale) }
+        if NotificationManager.canDeliver(status), !pendingReminders.isEmpty {
+            return String(localized: "系统已安排 \(pendingReminders.count) 条提醒", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
+        }
+        return NotificationManager.canDeliver(status)
+            ? String(localized: "暂未安排提醒", bundle: AppLocalization.bundle, locale: AppLocalization.locale) : String(localized: "暂时无法确认通知权限", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
     }
 }

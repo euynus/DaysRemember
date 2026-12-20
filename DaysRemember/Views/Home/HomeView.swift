@@ -22,19 +22,17 @@ struct HomeView: View {
     }
 
     var body: some View {
-        let sorted = store.sortedDays(store.days, today: today)
-        // Search lists the sorted days; only the faces need them split.
-        let feed = query.isEmpty ? Self.split(sorted, today: today) : (upcoming: [], past: [])
-        let upcoming = feed.upcoming
-        let past = feed.past
+        let query = self.query
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if store.days.isEmpty {
                         emptyLibrary
                     } else if !query.isEmpty {
-                        searchResults(sorted)
+                        searchResults(query)
                     } else {
+                        let sorted = store.sortedDays(store.days, today: today)
+                        let (upcoming, past) = Self.split(sorted, today: today)
                         HomeFacePicker(face: $face, upcoming: upcoming.count, past: past.count)
                             .onAppear {
                                 guard !openedFace else { return }
@@ -189,12 +187,8 @@ struct HomeView: View {
     }
 
     @ViewBuilder
-    private func searchResults(_ sorted: [Day]) -> some View {
-        let matched = sorted.filter { day in
-            let categoryName = store.category(for: day).displayName
-            return [day.title, day.location, day.note, categoryName]
-                .contains { $0.localizedStandardContains(query) }
-        }
+    private func searchResults(_ query: String) -> some View {
+        let matched = store.days(matching: query, today: today)
         if matched.isEmpty {
             FeedEmptyState(title: String(localized: "没有找到日子", bundle: AppLocalization.bundle, locale: AppLocalization.locale),
                            symbol: "magnifyingglass",

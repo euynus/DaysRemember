@@ -36,6 +36,9 @@ final class NotificationManager {
 
     @discardableResult
     func requestAuthorization() async -> AuthorizationResult {
+        #if DEBUG
+        if DebugLaunch.isAutomated || DebugLaunch.isUnitTesting { return .deferred }
+        #endif
         let center = UNUserNotificationCenter.current()
         let current = await center.notificationSettings()
         switch current.authorizationStatus {

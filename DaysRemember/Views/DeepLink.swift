@@ -7,9 +7,12 @@ enum DeepLink: Equatable {
 
     init?(_ url: URL) {
         guard url.scheme == "daysremember" else { return nil }
-        let id = url.path(percentEncoded: false).dropFirst()
         if url.host() == "new" { self = .newDay; return }
-        self = url.host() == "day" && !id.isEmpty ? .day(String(id)) : .home
+        // Remove the slash before decoding: a leading combining mark in the ID
+        // would otherwise form one Swift Character with the slash.
+        guard url.host() == "day", let id = url.path(percentEncoded: true).dropFirst().removingPercentEncoding,
+              !id.isEmpty else { self = .home; return }
+        self = .day(id)
     }
 
     static func url(forDayID id: String) -> URL {

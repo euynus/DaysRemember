@@ -3,7 +3,7 @@ import SwiftUI
 struct RecentlyDeletedView: View {
     @Environment(DayStore.self) private var store
     @State private var deletion: DeletedDay?
-    @State private var deletionFailed = false
+    @State private var failedDeletion: DeletedDay?
 
     var body: some View {
         List {
@@ -44,17 +44,19 @@ struct RecentlyDeletedView: View {
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("永久删除这个日子？", isPresented: Binding(
             get: { deletion != nil }, set: { if !$0 { deletion = nil } }
-        ), titleVisibility: .visible) {
+        ), titleVisibility: .visible, presenting: deletion) { entry in
             Button("永久删除", role: .destructive) {
-                if let deletion { deletionFailed = !store.permanentlyDeleteDay(id: deletion.id) }
-                deletion = nil
+                if !store.permanentlyDeleteDay(id: entry.id, confirming: entry) { failedDeletion = entry }
             }
             Button("取消", role: .cancel) { deletion = nil }
-        } message: {
+        } message: { _ in
             Text("这个日子和它的照片会从最近删除、同步保留版本、上一次本机副本和迁移前备份中删除，无法找回。已导出的备份文件不受影响。")
         }
-        .alert("操作失败", isPresented: $deletionFailed) {
+        .alert("操作失败", isPresented: Binding(
+            get: { failedDeletion != nil }, set: { if !$0 { failedDeletion = nil } }
+        ), presenting: failedDeletion) { entry in
+            Button("重试") { deletion = entry }
             Button("好", role: .cancel) {}
-        } message: { Text(store.loadError ?? store.saveError ?? "") }
+        } message: { _ in Text(store.loadError ?? store.saveError ?? "") }
     }
 }

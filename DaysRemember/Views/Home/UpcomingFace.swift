@@ -18,8 +18,8 @@ struct UpcomingFace: View {
                            symbol: "sun.max",
                            detail: String(localized: "未来的日程与每年重复的纪念日，都会在这里为你倒数。", bundle: AppLocalization.bundle, locale: AppLocalization.locale))
         } else {
-            let heroes = days.map { ($0, DayInfo.compute($0, today: today).days) }
-                .sorted { $0.0.pinned != $1.0.pinned ? $0.0.pinned : $0.1 < $1.1 }.prefix(5).map(\.0)
+            // The feed already puts pinned days first, then the nearest dates.
+            let heroes = Array(days.prefix(5))
             heroPager(heroes)
             TipView(DayMenuTip())
                 .tint(Theme.accent)
@@ -27,7 +27,7 @@ struct UpcomingFace: View {
                 RecentOccurrenceBanner(day: recent.day, occurrence: recent.occurrence, onOpen: onOpen)
                     .dayContextMenu(day: recent.day)
             }
-            let rest = days.filter { $0.id != heroes.first?.id }
+            let rest = Array(days.dropFirst())
             if !rest.isEmpty {
                 FeedSectionTitle(title: String(localized: "接下来", bundle: AppLocalization.bundle, locale: AppLocalization.locale), count: rest.count)
                 DayGrid(days: rest, onOpen: onOpen)
@@ -44,7 +44,11 @@ struct UpcomingFace: View {
                     .dayContextMenu(day: first)
             }
         } else {
-            TabView(selection: Binding(get: { heroPage ?? heroes.first?.id }, set: { heroPage = $0 })) {
+            // Search or a face switch can hide the pager while its selected day disappears.
+            let ids = heroes.map(\.id)
+            TabView(selection: Binding(get: {
+                heroPage.flatMap { ids.contains($0) ? $0 : nil } ?? ids.first
+            }, set: { heroPage = $0 })) {
                 ForEach(heroes.enumerated(), id: \.element.id) { index, day in
                     HeroDayCard(day: day, position: (index, heroes.count), onOpen: onOpen)
                         .dayContextMenu(day: day)
@@ -53,7 +57,7 @@ struct UpcomingFace: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .frame(height: heroHeight)
-            .onChange(of: heroes.map(\.id)) { _, ids in
+            .onChange(of: ids, initial: true) { _, ids in
                 if let page = heroPage, !ids.contains(page) { heroPage = nil }
             }
         }

@@ -19,16 +19,20 @@ struct MeRowLabel: View {
                 .frame(width: 32, height: 32)
                 .background(tint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .accessibilityHidden(true)
-            Text(title)
-                .font(Theme.sans(16, weight: .medium))
-                .foregroundStyle(Theme.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let value {
-                Text(verbatim: value)
-                    .font(Theme.sans(15))
-                    .foregroundStyle(valueColor)
-                    .multilineTextAlignment(.trailing)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    rowTitle
+                    Spacer(minLength: 0)
+                    rowValue
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    rowTitle
+                    rowValue
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 10)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             if showsChevron {
                 Image(systemName: trailingSymbol)
                     .font(.footnote.weight(.semibold))
@@ -39,5 +43,19 @@ struct MeRowLabel: View {
         .padding(.horizontal, 12)
         .frame(minHeight: 54)
         .contentShape(Rectangle())
+    }
+
+    private var rowTitle: some View {
+        Text(title)
+            .font(Theme.sans(16, weight: .medium))
+            .foregroundStyle(Theme.ink)
+    }
+
+    @ViewBuilder private var rowValue: some View {
+        if let value {
+            Text(verbatim: value)
+                .font(Theme.sans(15))
+                .foregroundStyle(valueColor)
+        }
     }
 }

@@ -34,6 +34,18 @@ final class StoreRegressionTests: XCTestCase {
         try body(defaults)
     }
 
+    #if DEBUG
+    func testAutomationSkipsCloudSetupAndNotificationPrompt() async throws {
+        try withSuite { defaults in
+            let store = DayStore(defaults: defaults)
+            store.enableCloudSync()
+            XCTAssertNil(defaults.object(forKey: DayStore.migrationDecidedKey))
+        }
+        let result = await NotificationManager.shared.requestAuthorization()
+        XCTAssertEqual(result, .deferred)
+    }
+    #endif
+
     /// An unreadable library loads as empty; syncing that would cancel every pending reminder.
     func testUnreadableLibraryLeavesRemindersAlone() throws {
         try withSuite { defaults in
@@ -320,6 +332,60 @@ final class StoreRegressionTests: XCTestCase {
             XCTAssertFalse(settings.applyRemoteSettingsIfNewer(.init(
                 value: remote, updatedAt: timestamp, deviceID: "remote")))
             XCTAssertEqual(settings.notifPre7, !remote.notifPre7)
+        }
+    }
+
+    func testFirstSyncAfterLocalOnlyUpgradeUsesTheOriginalEditTime() throws {
+        let key = ICloudSyncStore.Key.settings
+        for remoteTime in [nil, 10.0, 30.0] as [Double?] {
+            try withSuite { local in
+                try withSuite { otherDevice in
+                    let store = TestSettingsCloud()
+                    let cloud = ICloudSyncStore(store: store, defaults: local)
+                    if let remoteTime {
+                        let remote = ICloudSyncStore(store: store, defaults: otherDevice)
+                        var snapshot = AppSettingsSnapshot(settings: AppSettings(defaults: otherDevice, cloud: remote))
+                        snapshot.notificationHour = 7
+                        XCTAssertTrue(remote.push(snapshot, for: key, updatedAt: remoteTime))
+                    }
+                    // The old build stored these three values for a local-only edit.
+                    local.set(SyncChoice.localOnly.rawValue, forKey: "sync.choice.v1")
+                    local.set(18, forKey: "notif.hour")
+                    local.set(20.0, forKey: "icloud.localTimestamp." + key)
+                    let settings = AppSettings(defaults: local, cloud: cloud)
+                    settings.syncChoice = .iCloud
+                    // As on a real opt-in, starting the library now records its migration decision.
+                    local.set(true, forKey: "preCloudKitBackupDecided.v1")
+                    settings.enableCloudSync(account: "A", onAccountChange: {})
+                    defer { settings.disableCloudSync() }
+                    let result = try XCTUnwrap(cloud.remoteValue(for: key, as: AppSettingsSnapshot.self))
+                    let expectedHour = remoteTime == 30 ? 7 : 18
+                    XCTAssertEqual(settings.notificationHour, expectedHour)
+                    XCTAssertEqual(result.value.notificationHour, expectedHour)
+                    XCTAssertEqual(result.updatedAt, max(remoteTime ?? 0, 20))
+                }
+            }
+        }
+    }
+
+    func testReturningLegacyDeviceDoesNotReseedDeletedSettingsOnOptIn() throws {
+        let key = ICloudSyncStore.Key.settings
+        for priorUse in ["preCloudKitBackupDecided.v1", "icloud.deviceID", "icloud.settingsAccount"] {
+            try withSuite { local in
+                let store = TestSettingsCloud()
+                let cloud = ICloudSyncStore(store: store, defaults: local)
+                local.set(SyncChoice.localOnly.rawValue, forKey: "sync.choice.v1")
+                local.set(18, forKey: "notif.hour")
+                local.set(20.0, forKey: "icloud.localTimestamp." + key)
+                if priorUse == "preCloudKitBackupDecided.v1" { local.set(true, forKey: priorUse) }
+                else { local.set("old", forKey: priorUse) }
+                let settings = AppSettings(defaults: local, cloud: cloud)
+                settings.syncChoice = .iCloud
+                settings.enableCloudSync(account: "new", onAccountChange: {})
+                defer { settings.disableCloudSync() }
+                XCTAssertNil(store.object(forKey: key), priorUse)
+                XCTAssertEqual(cloud.localTimestamp(for: key), 0, priorUse)
+            }
         }
     }
 

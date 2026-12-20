@@ -88,7 +88,7 @@ struct DetailTimeline: View {
     private func timelineContent(day: Day, info: DayInfo) -> (String, [Node], Progress?) {
         let cal = CNDate.calendar
         let todayStart = cal.startOfDay(for: today)
-        if day.recurring {
+        if info.anniversaryNumber != nil {
             var nodes: [Node] = []
             if let elapsed = info.elapsedDays, elapsed > 0 {
                 nodes.append(Node(title: String(localized: "那一天", bundle: AppLocalization.bundle, locale: AppLocalization.locale), date: day.date,

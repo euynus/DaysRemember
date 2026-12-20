@@ -79,7 +79,11 @@ struct CloudLibraryState: Codable {
             records[value.recordName] = entry
         }
         if inferDeletions {
-            markDeleted(records.keys.filter { !names.contains($0) && !keeping.contains($0) })
+            // A download awaiting local delivery can also be absent from this snapshot.
+            var retained = keeping
+            retained.formUnion(pendingRemoteUpdate.upsertedDays.map { CloudLibraryRecord.day($0).recordName })
+            retained.formUnion(pendingRemoteUpdate.upsertedCategories.map { CloudLibraryRecord.category($0).recordName })
+            markDeleted(records.keys.filter { !names.contains($0) && !retained.contains($0) })
         }
     }
 
@@ -100,7 +104,11 @@ struct CloudLibraryState: Codable {
     func missingMost(days: [Day], categories: [CategoryDefinition]) -> [String] {
         let names = Set(days.map { CloudLibraryRecord.day($0).recordName }
                         + categories.map { CloudLibraryRecord.category($0).recordName })
-        let held = records.filter { $0.value.value != nil && $0.value.systemFields != nil }
+        // A pending insert was never part of this device's library. It cannot count
+        // towards either the missing days or the size of the previous library.
+        let incoming = Set(pendingRemoteUpdate.upsertedDays.map { CloudLibraryRecord.day($0).recordName })
+            .subtracting(names)
+        let held = records.filter { $0.value.value != nil && $0.value.systemFields != nil && !incoming.contains($0.key) }
         let heldDays = held.filter { $0.value.recordType == "LibraryDay" }.count
         let missing = held.keys.filter { !names.contains($0) }
         let missingDays = missing.filter { held[$0]?.recordType == "LibraryDay" }.count

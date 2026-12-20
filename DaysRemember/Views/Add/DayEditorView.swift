@@ -275,8 +275,8 @@ struct DayEditorView: View {
             #if DEBUG
             guard !DebugLaunch.isAutomated, !DebugLaunch.isUnitTesting else { return }
             #endif
-            guard let settings = store.settings else { return }
-            let needsReminder = !NotificationManager.shared.offsets(for: new, settings: settings).isEmpty
+            guard let settings = store.settings, let day = store.days.first(where: { $0.id == new.id }) else { return }
+            let needsReminder = !NotificationManager.shared.offsets(for: day, settings: settings).isEmpty
             if needsReminder {
                 _ = await NotificationManager.shared.requestAuthorization()
                 store.rescheduleNotifications()

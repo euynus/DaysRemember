@@ -21,7 +21,12 @@ final class AppSettings {
     var greetingMinute: Int { didSet { persist(greetingMinute, "notif.greeting.minute"); scheduleCloudPush() } }
     /// Nil until the user has chosen; nothing reaches iCloud before then. Kept out of the synced
     /// snapshot, since one device turning sync off mustn't turn it off on the others.
-    var syncChoice: SyncChoice? { didSet { defaults.set(syncChoice?.rawValue, forKey: "sync.choice.v1") } }
+    var syncChoice: SyncChoice? {
+        didSet {
+            if oldValue == .localOnly && syncChoice == .iCloud { cloud.prepareLegacyLocalSettings() }
+            defaults.set(syncChoice?.rawValue, forKey: "sync.choice.v1")
+        }
+    }
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let cloud: ICloudSyncStore

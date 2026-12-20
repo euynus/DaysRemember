@@ -34,8 +34,7 @@ final class HotPathPerformanceTests: XCTestCase {
             for day in sorted {
                 if DayInfo.compute(day, today: today).isPast { past.append(day) } else { upcoming.append(day) }
             }
-            let heroes = upcoming.map { ($0, DayInfo.compute($0, today: today).days) }
-                .sorted { $0.1 < $1.1 }.prefix(5).map(\.0)
+            let heroes = Array(upcoming.prefix(5))
             let recent = store.days.compactMap { RecentOccurrence.of($0, today: today) }
             let milestones = past.compactMap { Milestone.next(after: $0.date, today: today) }
             return heroes.count + recent.count + milestones.count
@@ -60,12 +59,8 @@ final class HotPathPerformanceTests: XCTestCase {
 
     func testSearchKeystroke() throws {
         try prepare()
-        let sorted = store.sortedDays(store.days, today: today)
         benchmark("search_keystroke") {
-            sorted.filter { day in
-                [day.title, day.location, day.note, store.category(for: day).displayName]
-                    .contains { $0.localizedStandardContains("京都") }
-            }.count
+            store.days(matching: "京都", today: today).count
         }
     }
 
@@ -186,12 +181,14 @@ final class HotPathPerformanceTests: XCTestCase {
         let cal = CNDate.calendar
         let categories: [DayCategory] = [.love, .family, .travel, .work, .life]
         let styles = PhotoStyle.pickerOptions
-        var generator = SystemRandomNumberGenerator()
         return (0..<count).map { i in
             let date = cal.date(from: DateComponents(year: 1990 + i % 40, month: 1 + i % 12, day: 1 + i % 28))!
             let kind = i % 3
-            let photo: Data? = i < photos
-                ? Data((0..<400_000).map { _ in UInt8.random(in: 0...255, using: &generator) }) : nil
+            // Fill each distinct photo in bulk. Generating 24 million single bytes dominates setup.
+            var photo: Data? = i < photos ? Data(count: 400_000) : nil
+            photo?.withUnsafeMutableBytes { bytes in
+                arc4random_buf(bytes.baseAddress!, bytes.count)
+            }
             return Day(id: "day-\(i)", title: "日子 \(i)", date: date,
                        recurring: kind != 0, lunar: kind == 2,
                        category: categories[i % categories.count], photo: styles[i % styles.count],

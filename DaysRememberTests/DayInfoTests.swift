@@ -172,6 +172,10 @@ final class DayInfoTests: XCTestCase {
         XCTAssertTrue(DayInfo.occurrences(of: newYear, inGregorianYear: 2101).isEmpty)
         XCTAssertTrue(DayInfo.occurrences(of: newYear, inGregorianYear: 2102).isEmpty)
 
+        let afterTable = DayInfo.compute(newYear, today: date(2102, 1, 1))
+        XCTAssertTrue(afterTable.isPast)
+        XCTAssertNil(afterTable.anniversaryNumber)
+
         let lateMonth = makeDay(date: Lunar.lunarToSolar(year: 2000, month: 12, day: 10), recurring: true, lunar: true)
         let occurrences = DayInfo.occurrences(of: lateMonth, inGregorianYear: 2101)
         XCTAssertEqual(occurrences, [Lunar.lunarToSolar(year: 2100, month: 12, day: 10)])

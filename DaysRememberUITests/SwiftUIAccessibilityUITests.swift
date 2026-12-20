@@ -68,6 +68,19 @@ final class SwiftUIAccessibilityUITests: XCTestCase {
         attach(app, name: "Home search and face recovery")
     }
 
+    func testMeShowsTheSystemReminderStateWithoutOpeningSettings() {
+        let app = launchPolishFixture(extra: ["--tab", "me", "-app.language.v1", "en"])
+        let reminders = app.buttons["me.reminders"]
+        let ready = NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@ OR label CONTAINS %@ OR label CONTAINS %@",
+                                "Notifications Are Not Enabled", "Notifications Are Turned Off",
+                                "No Reminders Scheduled", "The system has scheduled")
+        let loaded = XCTNSPredicateExpectation(predicate: ready, object: reminders)
+        XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 10), .completed, reminders.label)
+        app.scrollUntilHittable(reminders)
+        XCTAssertTrue(reminders.isHittable)
+        attach(app, name: "Reminder status on the first visit")
+    }
+
     func testDetailLongTitleRemainsExpandedAtAccessibilitySize() {
         let app = launchPolishFixture(extra: ["--screen", "detail", "--day", "ui-polish-long"], accessible: true)
         let title = app.staticTexts["Long-term memories from a summer journey together, with every little moment kept close to our hearts"]

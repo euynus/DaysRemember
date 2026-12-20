@@ -86,7 +86,7 @@ final class DayStore {
     /// Raw stored data kept when a restore replaces a library that couldn't be read or backed up.
     private let unreadableKey = "unreadableData.v1"
     private let migrationKey = "preCloudKitBackup.v1"
-    private let migrationDecidedKey = "preCloudKitBackupDecided.v1"
+    static let migrationDecidedKey = "preCloudKitBackupDecided.v1"
     private let pendingRestoreKey = "pendingRestore.v1"
     private let defaults: UserDefaults
     private var isRestoring = false
@@ -228,6 +228,13 @@ final class DayStore {
         guard loadError == nil, let i = days.firstIndex(where: { $0.id == edit.id }) else { return false }
         let current = days[i]
         guard current != base else { return update(edit) }
+        // Resolving or renaming a category isn't a new selection in the editor.
+        // normalized(_:) refreshes the label of the winning category after the merge.
+        var edit = edit
+        if edit.categoryID == base.categoryID {
+            edit.categoryLabel = base.categoryLabel
+            edit.category = base.category
+        }
         let (merged, conflicted) = Self.merging(edit, from: base, onto: current)
         guard conflicted else { return update(merged) }
         var nextDays = days
@@ -321,9 +328,13 @@ final class DayStore {
     /// Deletes the day from every copy this device keeps of it: 最近删除, 同步保留版本, the
     /// recovery copy and the pre-migration backup. Its photo goes with the last of them.
     @discardableResult
-    func permanentlyDeleteDay(id: String) -> Bool {
+    func permanentlyDeleteDay(id: String, confirming selection: DeletedDay? = nil) -> Bool {
         guard loadError == nil else { return false }
-        guard deletedDays.contains(where: { $0.id == id }) else { return true }
+        // A restore can supersede the confirmation. An expired trash entry, however, can still
+        // have copies in the recovery and migration backups or a newer retained version.
+        guard !days.contains(where: { $0.id == id }) else { return true }
+        // The same ID may have been restored, edited and deleted again while the dialog was open.
+        if let selection, let current = deletedDays.first(where: { $0.id == id }), current != selection { return true }
         let trash = deletedDays.filter { $0.id != id }
         let conflicts = syncConflicts.filter { $0.dayID != id }
         do {
@@ -341,7 +352,9 @@ final class DayStore {
                 writes.append((conflictsKey, try encoder.encode(conflicts)))
             }
             // Finish all fallible work first. Remove the entry used to retry the deletion last.
-            writes.append((deletedKey, try encoder.encode(trash)))
+            if trash.count != deletedDays.count {
+                writes.append((deletedKey, try encoder.encode(trash)))
+            }
             for (key, data) in writes { defaults.set(data, forKey: key) }
             syncConflicts = conflicts
             deletedDays = trash
@@ -435,7 +448,7 @@ final class DayStore {
         try deleteUnreadableDataCopy()
         for key in [recoveryKey, migrationKey] { defaults.removeObject(forKey: key) }
         // Decided, so starting sync again doesn't keep a new one.
-        defaults.set(true, forKey: migrationDecidedKey)
+        defaults.set(true, forKey: Self.migrationDecidedKey)
         removeUnusedPhotos()
     }
 
@@ -520,11 +533,11 @@ final class DayStore {
     /// Decided once, before CloudKit first starts: keeps the library as it was, unless it holds
     /// nothing. Libraries edited after that already belong to CloudKit.
     func keepMigrationBackup() throws {
-        guard !defaults.bool(forKey: migrationDecidedKey) else { return }
+        guard !defaults.bool(forKey: Self.migrationDecidedKey) else { return }
         if currentBackup.holdsUserData {
             defaults.set(try localBackupData(currentBackup), forKey: migrationKey)
         }
-        defaults.set(true, forKey: migrationDecidedKey)
+        defaults.set(true, forKey: Self.migrationDecidedKey)
     }
 
     private func localBackupData(_ backup: DayBackup, repairCorruptFiles: Bool = false) throws -> Data {
@@ -637,6 +650,7 @@ final class DayStore {
     }
 
     func enableCloudSync() {
+        guard !CloudSyncControl.isAutomated else { return }
         cloudSyncRequested = true
         guard !cloudSyncEnabled, loadError == nil else { return }
         do {
@@ -684,6 +698,20 @@ final class DayStore {
         guard let categoryID else { return sortedDays(days, today: today) }
         // Filter before sort — sort cost grows N log N, so trimming first is cheaper.
         return sortedDays(days.filter { $0.categoryID == categoryID }, today: today)
+    }
+
+    /// Resolve each localized category at most once per query, then sort only matching days.
+    func days(matching query: String, today: Date) -> [Day] {
+        var categoryMatches: [String: Bool] = [:]
+        let matches = days.filter { day in
+            if day.title.localizedStandardContains(query) || day.location.localizedStandardContains(query)
+                || day.note.localizedStandardContains(query) { return true }
+            if let cached = categoryMatches[day.categoryID] { return cached }
+            let categoryMatchesQuery = category(for: day).displayName.localizedStandardContains(query)
+            categoryMatches[day.categoryID] = categoryMatchesQuery
+            return categoryMatchesQuery
+        }
+        return sortedDays(matches, today: today)
     }
 
     func sortedDays(_ source: [Day], today: Date = Today.date) -> [Day] {

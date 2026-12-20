@@ -1,4 +1,14 @@
 import Foundation
+import Observation
+
+/// A deep link can dismiss the sheet while a deletion or backup read is still running.
+/// Reopening it must show the same operation and its result.
+@MainActor
+@Observable
+final class DataManagementSession {
+    var activity = DataManagementActivity.idle
+    var message: String?
+}
 
 /// What 数据与同步 is busy with, one thing at a time: a backup being read can't overlap iCloud data
 /// being deleted, the restore a read backup leads to waits for its confirmation, and an export

@@ -13,6 +13,33 @@ final class EditorSaveTests: XCTestCase {
         XCTAssertTrue(DayDraft.remindersDiffer([3], from: [7]))
     }
 
+    func testUnchangedPickerValuesDoNotOverwriteSyncedDateOrReminders() throws {
+        var original = day("existing")
+        let midnight = CNDate.calendar.startOfDay(for: original.date)
+        original.date = midnight.addingTimeInterval(3600)
+        original.reminderOffsets = [0, 7, 7]
+        original.note = "Imported note "
+        original.location = " Shanghai"
+        var draft = DayDraft(editing: original, date: original.date)
+        draft.date = midnight
+        draft.reminderOffsets = [7, 0]
+        XCTAssertFalse(draft.hasChanges)
+        draft.title = "Updated"
+        let edit = try XCTUnwrap(draft.day(id: original.id, pinned: false))
+        var remote = original
+        remote.date = midnight.addingTimeInterval(86400)
+        remote.reminderOffsets = []
+        remote.note = "Updated elsewhere"
+        remote.location = "Hangzhou"
+        let merged = DayStore.merging(edit, from: original, onto: remote)
+        XCTAssertEqual(merged.day.title, draft.title)
+        XCTAssertEqual(merged.day.date, remote.date)
+        XCTAssertEqual(merged.day.reminderOffsets, [])
+        XCTAssertEqual(merged.day.note, remote.note)
+        XCTAssertEqual(merged.day.location, remote.location)
+        XCTAssertFalse(merged.conflicted)
+    }
+
     /// A new day starts in 生活, so it starts with 生活's cover, as picking that category gives.
     func testNewDayStartsWithItsCategorysCover() {
         let draft = DayDraft.newDay(date: Today.date)
@@ -230,6 +257,26 @@ final class EditorSaveTests: XCTestCase {
         expected.categoryLabel = resolved.name
         expected.category = .life
         XCTAssertEqual(saved, expected)
+    }
+
+    func testResolvingOriginalCategoryDoesNotUndoASyncedMoveWhileEditing() throws {
+        try withDefaults { defaults in
+            let store = DayStore(defaults: defaults)
+            var original = day("moved")
+            original.photoData = nil
+            let resolved = CategoryDefinition(id: original.categoryID, name: "Renamed",
+                                              icon: "tag", colorToken: .sage, isSystem: false)
+            var remote = original
+            remote.assign(try XCTUnwrap(CategoryDefinition.system.first { $0.id == DayCategory.work.rawValue }))
+            XCTAssertTrue(store.add(remote))
+            var edit = try XCTUnwrap(DayDraft.applyingCategory(
+                to: original, selectedCategory: resolved, categories: store.categories + [resolved]))
+            edit.note = "Local note"
+            XCTAssertTrue(store.update(edit, editedFrom: original))
+            XCTAssertEqual(store.days.first?.categoryID, remote.categoryID)
+            XCTAssertEqual(store.days.first?.note, edit.note)
+            XCTAssertTrue(store.syncConflicts.isEmpty)
+        }
     }
 
     func testSelectedCategoryUsesLatestDefinitionWithoutChangingOtherFields() throws {

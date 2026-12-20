@@ -63,7 +63,7 @@ struct DayEditorForm: View {
                 row(label: String(localized: "提醒", bundle: AppLocalization.bundle, locale: AppLocalization.locale)) {
                     HStack(spacing: 8) {
                         VStack(alignment: .trailing, spacing: 2) {
-                            Text(reminderSummary)
+                            Text(Day.reminderSummary(for: reminderOffsets))
                                 .font(Theme.sans(14, weight: .semibold))
                                 .foregroundStyle(Theme.ink2)
                             if let reminderTime, reminderOffsets != [] {
@@ -112,8 +112,10 @@ struct DayEditorForm: View {
         }
         .cardRow()
     }
+}
 
-    private var reminderSummary: String {
+extension Day {
+    static func reminderSummary(for reminderOffsets: [Int]?) -> String {
         guard let offsets = reminderOffsets else { return String(localized: "跟随全局设置", bundle: AppLocalization.bundle, locale: AppLocalization.locale) }
         let selected = Set(offsets)
         if selected.isEmpty { return String(localized: "不提醒", bundle: AppLocalization.bundle, locale: AppLocalization.locale) }

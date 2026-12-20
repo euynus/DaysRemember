@@ -122,6 +122,69 @@ final class LocalCopyDeletionTests: XCTestCase {
         }
     }
 
+    func testOldConfirmationDoesNotEraseALaterDeletionOfTheSameDay() throws {
+        try withStore { store, defaults, photos in
+            var target = day("Original")
+            store.add(target)
+            store.delete(target)
+            let selection = try XCTUnwrap(store.deletedDays.first)
+            target.title = "Revised"
+            try store.applyCloudUpdate(CloudLibraryUpdate(upsertedDays: [target]))
+            try store.applyCloudUpdate(CloudLibraryUpdate(deletedDayIDs: [target.id]))
+
+            XCTAssertTrue(store.permanentlyDeleteDay(id: selection.id, confirming: selection))
+            let reloaded = DayStore(defaults: defaults, photoDirectory: photos)
+            XCTAssertEqual(reloaded.deletedDays.map(\.day), [target])
+            XCTAssertFalse(reloaded.syncConflicts.isEmpty)
+        }
+    }
+
+    func testConfirmationStillScrubsOtherCopiesAfterTheTrashEntryExpires() throws {
+        try withStore { store, defaults, photos in
+            let target = day("Selected", photo: Data([1, 2, 3]))
+            let kept = day("Unrelated", photo: Data([4, 5, 6]))
+            try store.restoreBackup(library([target, kept]))
+            try store.keepMigrationBackup()
+            let deletedAt = Date.now.addingTimeInterval(60 - DayStore.retention)
+            let targetVersion = SyncConflict(record: .day(target))
+            let keptVersion = SyncConflict(record: .day(kept))
+            try store.restoreBackup(DayBackup(days: [kept], categories: store.categories,
+                                              deletedDays: [DeletedDay(day: target, deletedAt: deletedAt)],
+                                              syncConflicts: [targetVersion, keptVersion]))
+            let selection = try XCTUnwrap(store.deletedDays.first)
+            store.expireRetainedCopies(now: deletedAt.addingTimeInterval(DayStore.retention + 1))
+            XCTAssertTrue(store.deletedDays.isEmpty)
+            XCTAssertEqual(store.syncConflicts, [targetVersion, keptVersion])
+
+            let recovery = try XCTUnwrap(defaults.data(forKey: "recoveryBackup.v1"))
+            defaults.set(Data("unreadable".utf8), forKey: "recoveryBackup.v1")
+            XCTAssertFalse(store.permanentlyDeleteDay(id: selection.id))
+            XCTAssertEqual(store.syncConflicts, [targetVersion, keptVersion])
+            defaults.set(recovery, forKey: "recoveryBackup.v1")
+            XCTAssertTrue(store.permanentlyDeleteDay(id: selection.id))
+            XCTAssertEqual(store.days, [kept])
+            XCTAssertEqual(store.syncConflicts, [keptVersion])
+            XCTAssertEqual(try DayBackup.decode(store.exportMigrationBackup()).days, [kept])
+            XCTAssertEqual(photoFiles(in: photos).count, 1)
+            try store.restorePreviousBackup()
+            XCTAssertEqual(store.days, [kept])
+        }
+    }
+
+    func testStaleConfirmationPreservesAnAlreadyRestoredDayAndItsBackup() throws {
+        try withStore { store, _, _ in
+            let restored = day("Restored", photo: Data([1, 2, 3]))
+            try store.restoreBackup(library([restored]))
+            try store.keepMigrationBackup()
+            store.delete(restored)
+            let selection = try XCTUnwrap(store.deletedDays.first)
+            store.restoreDeletedDay(id: selection.id)
+            XCTAssertTrue(store.permanentlyDeleteDay(id: selection.id))
+            XCTAssertEqual(store.days, [restored])
+            XCTAssertEqual(try DayBackup.decode(store.exportMigrationBackup()).days, [restored])
+        }
+    }
+
     func testClearingInternalCopiesDeletesQuarantinedPhotosAfterRepair() throws {
         try withStore { store, defaults, photos in
             let covered = day("Photo", photo: Data([1, 2, 3]))

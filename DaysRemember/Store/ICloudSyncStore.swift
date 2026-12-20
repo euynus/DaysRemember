@@ -35,6 +35,8 @@ final class ICloudSyncStore {
 
     private let store: any SettingsKeyValueStore
     private let defaults: UserDefaults
+    private let accountKey = "icloud.settingsAccount"
+    private let deviceIDKey = "icloud.deviceID"
     private let maxEnvelopeBytes = 950_000
     private var observer: NSObjectProtocol?
     private var handlers: [UUID: (Change) -> Void] = [:]
@@ -44,25 +46,33 @@ final class ICloudSyncStore {
         self.defaults = defaults
     }
 
+    /// Called before enabling the library, while the old first-sync marker still reflects
+    /// previous use. A legacy local-only edit has a timestamp but no pending flag.
+    func prepareLegacyLocalSettings() {
+        let key = Key.settings
+        guard localTimestamp(for: key) > 0, defaults.object(forKey: pendingKey(for: key)) == nil,
+              defaults.string(forKey: accountKey) == nil, defaults.string(forKey: deviceIDKey) == nil,
+              !defaults.bool(forKey: DayStore.migrationDecidedKey) else { return }
+        defaults.set(true, forKey: pendingKey(for: key))
+    }
+
     /// Settings timestamps and unsent edits from a different account must not take
     /// precedence over the current account's settings.
     func useAccount(_ account: String, previousAccount: String? = nil) {
-        let key = "icloud.settingsAccount"
         // Older installations identify the settings' owner through the CloudKit checkpoint.
-        let previous = defaults.string(forKey: key) ?? previousAccount
+        let previous = defaults.string(forKey: accountKey) ?? previousAccount
         if previous != account && (previous != nil || !defaults.bool(forKey: pendingKey(for: Key.settings))) {
             clearLocalVersion(for: Key.settings)
         }
-        defaults.set(account, forKey: key)
+        defaults.set(account, forKey: accountKey)
     }
 
     var deviceID: String {
-        let key = "icloud.deviceID"
-        if let existing = defaults.string(forKey: key) {
+        if let existing = defaults.string(forKey: deviceIDKey) {
             return existing
         }
         let created = UUID().uuidString
-        defaults.set(created, forKey: key)
+        defaults.set(created, forKey: deviceIDKey)
         return created
     }
 

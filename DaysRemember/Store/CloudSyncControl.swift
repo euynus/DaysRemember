@@ -26,6 +26,7 @@ enum CloudSyncControl {
     /// Turns sync off here, then deletes the app's data from the user's iCloud: the CloudKit zone
     /// with every day, category and photo, and the settings in key-value storage.
     static func deleteCloudData(store: DayStore, settings: AppSettings) async throws {
+        guard !isAutomated else { throw CancellationError() }
         choose(.localOnly, store: store, settings: settings)
         try await CloudLibrarySync.shared.deleteCloudData()
         ICloudSyncStore.shared.removeAll()
@@ -52,7 +53,7 @@ enum CloudSyncControl {
     }
 
     /// UI tests, screenshots and unit tests never reach iCloud.
-    private static var isAutomated: Bool {
+    static var isAutomated: Bool {
         #if DEBUG
         DebugLaunch.isAutomated || DebugLaunch.isUnitTesting
         #else

@@ -153,8 +153,8 @@ struct DayDraft: Equatable {
         guard !cleanTitle.isEmpty else { return nil }
         return Day(
             id: id,
-            title: cleanTitle,
-            date: date,
+            title: title == original.title ? original.title : cleanTitle,
+            date: CNDate.calendar.isDate(date, inSameDayAs: original.date) ? original.date : date,
             recurring: recurring,
             lunar: !solar,
             category: original.category,
@@ -163,10 +163,11 @@ struct DayDraft: Equatable {
             categoryID: original.categoryID,
             coverFocusX: coverFocusX,
             coverFocusY: coverFocusY,
-            reminderOffsets: reminderOffsets,
+            reminderOffsets: Self.remindersDiffer(reminderOffsets, from: original.reminderOffsets)
+                ? reminderOffsets : original.reminderOffsets,
             reminderTime: reminderTime,
-            note: note.trimmingCharacters(in: .whitespacesAndNewlines),
-            location: location.trimmingCharacters(in: .whitespacesAndNewlines),
+            note: note == original.note ? original.note : note.trimmingCharacters(in: .whitespacesAndNewlines),
+            location: location == original.location ? original.location : location.trimmingCharacters(in: .whitespacesAndNewlines),
             pinned: pinned,
             categoryLabel: original.categoryLabel
         )

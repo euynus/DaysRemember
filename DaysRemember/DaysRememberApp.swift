@@ -14,6 +14,7 @@ struct DaysRememberApp: App {
     @State private var store = DayStore()
     #endif
     @State private var settings = AppSettings()
+    @State private var dataManagement = DataManagementSession()
     @State private var router: DeepLinkRouter
     @State private var currentDay = CNDate.calendar.startOfDay(for: Today.date)
     @AppStorage(AppLocalization.languageKey, store: SharedStorage.defaults)
@@ -39,6 +40,7 @@ struct DaysRememberApp: App {
             LocalizedRootView(language: language)
                 .environment(store)
                 .environment(settings)
+                .environment(dataManagement)
                 .environment(router)
                 .environment(\.currentDay, currentDay)
                 // Artwork and exported cards use the same light appearance.

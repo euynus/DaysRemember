@@ -37,21 +37,14 @@ struct DetailFacts: View {
     }
 
     private func repeatText(_ day: Day) -> String {
-        guard day.recurring else { return String(localized: "不重复", bundle: AppLocalization.bundle, locale: AppLocalization.locale) }
+        guard info.anniversaryNumber != nil else { return String(localized: "不重复", bundle: AppLocalization.bundle, locale: AppLocalization.locale) }
         return day.lunar ? String(localized: "每年 · 按农历", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
             : String(localized: "每年", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
     }
 
     private func reminderText(_ day: Day) -> String {
-        guard let offsets = day.reminderOffsets else {
-            return String(localized: "跟随全局设置", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
-        }
-        let selected = Set(offsets)
-        if selected.isEmpty { return String(localized: "不提醒", bundle: AppLocalization.bundle, locale: AppLocalization.locale) }
-        if selected.count == 1, let offset = selected.first {
-            return offset == 0 ? String(localized: "当天", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
-                : String(localized: "提前 \(offset) 天", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
-        }
-        return String(localized: "自定义（\(selected.count)次）", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
+        let summary = Day.reminderSummary(for: day.reminderOffsets)
+        guard let time = day.reminderTime, day.reminderOffsets != [] else { return summary }
+        return summary + " · " + CNDate.time(hour: time.hour, minute: time.minute)
     }
 }

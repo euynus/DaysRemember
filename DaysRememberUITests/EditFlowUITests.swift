@@ -23,6 +23,14 @@ final class EditFlowUITests: XCTestCase {
         return app
     }
 
+    func testAutomatedLaunchDisablesCloudDeletion() {
+        let app = launchApp()
+        openSettingsRow("settings.data", in: app)
+        let delete = app.buttons["删除 iCloud 中的数据"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        XCTAssertFalse(delete.isEnabled)
+    }
+
     func testRestoreSingleSyncVersionKeepsItsNoteAfterRelaunch() {
         let app = launchApp(arguments: ["--seed-sample-data", "--seed-sync-conflicts"])
         openSettingsRow("settings.data", in: app)
@@ -230,6 +238,10 @@ final class EditFlowUITests: XCTestCase {
         let result = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
         XCTAssertTrue(result.waitForExistence(timeout: 10), app.debugDescription)
         result.tap()
+        let reminderFact = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@ AND label CONTAINS %@", "自定义（3次）", "14:35"
+        )).firstMatch
+        XCTAssertTrue(reminderFact.waitForExistence(timeout: 5), app.debugDescription)
         app.buttons["更多操作"].tap()
         app.buttons["pencil"].firstMatch.tap()
         app.buttons["dayReminderSettingsButton"].tap()
@@ -368,6 +380,10 @@ final class EditFlowUITests: XCTestCase {
 
         let reminders = app.buttons["me.reminders"]
         for _ in 0..<3 where !reminders.isHittable { app.swipeUp() }
+        XCTAssertFalse(reminders.label.contains("每天"), reminders.label)
+        XCTAssertTrue(["尚未授权通知", "通知权限已关闭", "暂未安排提醒", "系统已安排"].contains {
+            reminders.label.contains($0)
+        }, reminders.label)
         reminders.tap()
         XCTAssertTrue(app.switches.firstMatch.waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
@@ -422,6 +438,28 @@ final class EditFlowUITests: XCTestCase {
         app.buttons["trash"].firstMatch.tap()
         app.buttons["删除"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["没有找到日子"].waitForExistence(timeout: 5))
+    }
+
+    func testDeletingSelectedHeroDuringSearchReturnsToFirstPage() {
+        let app = launchApp(arguments: ["--seed-sample-data", "--localized-samples", "-app.language.v1", "en"])
+        let first = app.buttons["upcomingDay.wedding"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        first.swipeLeft()
+        let birthday = app.buttons["upcomingDay.birthday"]
+        XCTAssertTrue(birthday.waitForExistence(timeout: 5))
+        XCTAssertTrue(birthday.isHittable)
+        app.buttons["home.search"].tap()
+        app.textFields["home.searchField"].typeText("Birthday")
+        let result = app.buttons["dayRow.birthday"]
+        XCTAssertTrue(result.waitForExistence(timeout: 5))
+        result.tap()
+        app.buttons["detail.moreActions"].tap()
+        app.buttons["trash"].firstMatch.tap()
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["undoDelete"].waitForExistence(timeout: 5))
+        app.buttons["home.search"].tap()
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        XCTAssertTrue(first.isHittable)
     }
 
     func testWhitespaceSearchKeepsSpotlightAndCanClose() {
@@ -738,30 +776,26 @@ final class EditFlowUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["detail.title"].waitForExistence(timeout: 3), app.debugDescription)
     }
 
+    func testPermanentDeletionThroughRecentlyDeletedRequiresConfirmation() {
+        let app = launchApp(arguments: ["--empty-library"])
+        let title = "UITest-Forget"
+        _ = moveFirstDayToRecentlyDeleted(title, in: app)
+        let remove = app.buttons["永久删除" + title]
+        reveal(remove, in: app)
+        remove.tap()
+        let confirm = app.buttons["永久删除"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertTrue(remove.exists, "The selected day must remain until the user confirms")
+        confirm.tap()
+        XCTAssertTrue(app.staticTexts["没有最近删除的日子"].waitForExistence(timeout: 5))
+        XCTAssertFalse(remove.exists)
+    }
+
     func testDeletedDayCanBeRestoredThroughHomeDataManagement() {
         let app = launchApp(arguments: ["--empty-library"])
         XCTAssertTrue(app.staticTexts["这里还没有日子"].waitForExistence(timeout: 10))
         let title = "UITest-Restore-" + UUID().uuidString.prefix(8)
-        let entry = createFirstDay(title, in: app)
-        reveal(entry, in: app)
-        entry.tap()
-        let more = app.buttons["更多操作"]
-        XCTAssertTrue(more.waitForExistence(timeout: 5))
-        more.tap()
-        let deleteItem = app.buttons["trash"].firstMatch
-        XCTAssertTrue(deleteItem.waitForExistence(timeout: 5))
-        deleteItem.tap()
-        let confirm = app.buttons["删除"].firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        confirm.tap()
-        XCTAssertTrue(app.staticTexts["这里还没有日子"].waitForExistence(timeout: 5))
-
-        openSettingsRow("settings.data", in: app)
-        XCTAssertTrue(app.navigationBars["数据与同步"].waitForExistence(timeout: 5))
-        let recentlyDeleted = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "最近删除（")).firstMatch
-        reveal(recentlyDeleted, in: app)
-        recentlyDeleted.tap()
-        XCTAssertTrue(app.navigationBars["最近删除"].waitForExistence(timeout: 5))
+        let entry = moveFirstDayToRecentlyDeleted(title, in: app)
         let restore = app.buttons["恢复" + title]
         reveal(restore, in: app)
         restore.tap()
@@ -886,6 +920,30 @@ final class EditFlowUITests: XCTestCase {
         app.launchArguments.removeAll { $0 == "--empty-library" }
         app.launch()
         XCTAssertTrue(entry.waitForExistence(timeout: 10))
+    }
+
+    private func moveFirstDayToRecentlyDeleted(_ title: String, in app: XCUIApplication) -> XCUIElement {
+        let entry = createFirstDay(title, in: app)
+        reveal(entry, in: app)
+        entry.tap()
+        let more = app.buttons["更多操作"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        more.tap()
+        let deleteItem = app.buttons["trash"].firstMatch
+        XCTAssertTrue(deleteItem.waitForExistence(timeout: 5))
+        deleteItem.tap()
+        let confirm = app.buttons["删除"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(app.staticTexts["这里还没有日子"].waitForExistence(timeout: 5))
+
+        openSettingsRow("settings.data", in: app)
+        XCTAssertTrue(app.navigationBars["数据与同步"].waitForExistence(timeout: 5))
+        let recentlyDeleted = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "最近删除（")).firstMatch
+        reveal(recentlyDeleted, in: app)
+        recentlyDeleted.tap()
+        XCTAssertTrue(app.navigationBars["最近删除"].waitForExistence(timeout: 5))
+        return entry
     }
 
     private func createFirstDay(_ title: String, in app: XCUIApplication) -> XCUIElement {

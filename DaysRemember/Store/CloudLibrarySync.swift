@@ -11,6 +11,14 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
     enum Status: String {
         case idle, checkingAccount, syncing, pending, synced
         case accountUnavailable, accountChanged, zoneDeleted, configurationError, failed
+
+        func needsResume(hasEngine: Bool) -> Bool {
+            switch self {
+            case .accountUnavailable: true // Sending is gated until the account is checked again.
+            case .idle, .failed: !hasEngine
+            default: false
+            }
+        }
     }
 
     private enum ConfigurationError: LocalizedError {
@@ -284,6 +292,13 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
         guard !storageFailed else { return }
         let wasStarted = started
         started = true
+        if state.hasFetched {
+            let removed = Set(state.pendingRemoteUpdate.deletedDayIDs)
+            let remaining = removed.isEmpty ? days : days.filter { !removed.contains($0.id) }
+            let newlyMissing = state.missingMost(days: remaining, categories: categories)
+            let held = Set(state.missingHold?.records ?? []).union(newlyMissing)
+            state.missingHold = MissingDaysHold(missing: held.sorted())
+        }
         var days = days
         var categories = categories
         if !state.pendingRemoteUpdate.isEmpty {
@@ -292,22 +307,22 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
             let replacedCategories = Set(update.deletedCategoryIDs + update.upsertedCategories.map(\.id))
             days = days.filter { !replacedDays.contains($0.id) } + update.upsertedDays
             categories = categories.filter { !replacedCategories.contains($0.id) } + update.upsertedCategories
-            guard deliverRemoteUpdate() else { return }
         }
-        if state.hasFetched {
-            let newlyMissing = state.missingMost(days: days, categories: categories)
-            let held = Set(state.missingHold?.records ?? []).union(newlyMissing)
-            state.missingHold = MissingDaysHold(missing: held.sorted())
-        }
-        updateLocal(days: days, categories: categories)
+        // Checkpoint the projected snapshot with the download, so retrying a failed delivery
+        // also retains unsent local edits and the hold on missing records.
+        guard recordLocal(days: days, categories: categories, replayDownload: true) else { return }
         guard !wasStarted else { return }
         startTask = Task { [weak self] in await self?.syncNow() }
     }
 
     func updateLocal(days: [Day], categories: [CategoryDefinition]) {
+        _ = recordLocal(days: days, categories: categories, replayDownload: false)
+    }
+
+    private func recordLocal(days: [Day], categories: [CategoryDefinition], replayDownload: Bool) -> Bool {
         // A failed write still leaves a usable in-memory checkpoint. Keep folding in edits
         // while storage is unavailable, so retrying writes the current library.
-        guard !checkpointUnreadable else { return }
+        guard !checkpointUnreadable else { return false }
         let retrySync = storageFailed
         do {
             let hold = state.missingHold?.updating(days: days, categories: categories) {
@@ -318,14 +333,19 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
                                   keeping: Set(hold?.records ?? []))
             state.missingHold = hold
             localSnapshotKnown = true
-            guard persist() else { return }
+            guard persist() else { return false }
+            if replayDownload && !deliverRemoteUpdate() { return false }
             enqueuePendingChanges()
             refreshStatus()
             if retrySync && started {
                 if manualSyncRunning { syncAgainAfterThisSync = true }
                 else { startTask = Task { [weak self] in await self?.syncNow() } }
             }
-        } catch { fail(error, stop: true) }
+            return true
+        } catch {
+            fail(error, stop: true)
+            return false
+        }
     }
 
     /// Brings back the days the library came up without, from the copies iCloud holds.
@@ -353,11 +373,10 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
         refreshStatus()
     }
 
-    /// Starts again after what sync couldn't get past by itself: no iCloud account when it started,
-    /// or a failure that stopped it. A running engine retries and follows pushes on its own.
+    /// Foreground and account-change notifications also retry a running engine whose sends
+    /// were paused by an unavailable account. syncNow checks ownership before it resumes sends.
     func resumeIfNeeded() async {
-        guard started, engine == nil, !checkpointUnreadable,
-              [.idle, .accountUnavailable, .failed].contains(status) else { return }
+        guard started, !checkpointUnreadable, status.needsResume(hasEngine: engine != nil) else { return }
         await syncNow()
     }
 
@@ -459,21 +478,20 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
 
     private func availableAccount(in container: CKContainer) async throws -> String? {
         let accountStatus = try await container.accountStatus()
-        guard started else { return nil }
-        guard accountStatus == .available else {
-            canSend = false
-            if state.accountRecordName != nil && accountStatus == .noAccount {
-                state.accountChangePending = true
-                _ = persist()
-                stopEngine()
-                showAccountChange()
-            } else {
-                status = .accountUnavailable
-                problem = .accountUnavailable
-            }
-            return nil
-        }
+        guard started, acceptAccountStatus(accountStatus) else { return nil }
         return try await container.userRecordID().recordName
+    }
+
+    func acceptAccountStatus(_ accountStatus: CKAccountStatus) -> Bool {
+        if accountStatus == .available { return true }
+        if state.accountRecordName != nil && accountStatus == .noAccount {
+            pauseForAccountChange()
+        } else {
+            stopEngine()
+            status = .accountUnavailable
+            problem = .accountUnavailable
+        }
+        return false
     }
 
     private func makeEngine(in container: CKContainer) -> CKSyncEngine {
@@ -595,7 +613,7 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
         } else if let error = error as? CKError {
             switch error.code {
             case .notAuthenticated:
-                canSend = false
+                stopEngine()
                 status = .accountUnavailable
             case .missingEntitlement, .badContainer, .badDatabase, .permissionFailure, .invalidArguments, .serverRejectedRequest:
                 status = .configurationError
@@ -620,6 +638,8 @@ final class CloudLibrarySync: CKSyncEngineDelegate {
 
     /// The engine finished fetching this app's zone.
     func zoneFetchFinished(error: CKError?) {
+        // Only syncNow can clear an account pause, after rechecking the user record.
+        guard status != .accountUnavailable else { return }
         if let error {
             if !(error.code == .zoneNotFound && !state.zoneExists && !state.hasFetched) { fail(error) }
             return

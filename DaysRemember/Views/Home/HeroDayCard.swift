@@ -32,9 +32,11 @@ struct HeroDayCard: View {
                          : String(localized: "下一个 · \(category.displayName)", bundle: AppLocalization.bundle, locale: AppLocalization.locale))
                         .font(Theme.sans(12, weight: .bold))
                         .foregroundStyle(ink)
+                        .lineLimit(position == nil ? nil : 1)
+                        .multilineTextAlignment(.leading)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
-                        .background(Color.white.opacity(0.72), in: Capsule())
+                        .background(Color.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     Spacer(minLength: 0)
                     if let position, position.count > 1 {
                         PageDots(index: position.index, count: position.count, color: ink)

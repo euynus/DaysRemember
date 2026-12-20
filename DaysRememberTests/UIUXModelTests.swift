@@ -138,6 +138,24 @@ final class UIUXModelTests: XCTestCase {
         XCTAssertEqual(sorted.map(\.id), ["pinned-past", "near", "far", "past"])
     }
 
+    @MainActor
+    func testSearchMatchesAllFourFieldsInFeedOrderAndFollowsCategoryEdits() {
+        let store = DayStore(defaults: defaults)
+        let today = date(2026, 4, 23)
+        var group = store.addCategory(name: "Kyoto trips", icon: "map", colorToken: .sage)
+        store.days = [
+            Day(id: "old", title: "Past", date: date(2025, 4, 1), category: .life, photo: .home, note: "Kyoto"),
+            Day(id: "place", title: "Next", date: today, category: .travel, photo: .home, location: "KYOTO"),
+            Day(id: "title", title: "Kyoto", date: date(2026, 5, 1), category: .life, photo: .home),
+            Day(id: "group", title: "Trip", date: today, category: .life, photo: .home, categoryID: group.id, pinned: true),
+            Day(id: "other", title: "Tokyo", date: today, category: .life, photo: .home)
+        ]
+        XCTAssertEqual(store.days(matching: "kyoto", today: today).map(\.id), ["group", "place", "title", "old"])
+        group.name = "Tokyo trips"
+        XCTAssertTrue(store.updateCategory(group))
+        XCTAssertEqual(store.days(matching: "kyoto", today: today).map(\.id), ["place", "title", "old"])
+    }
+
     func testNotificationTriggerUsesConfiguredTime() {
         let cal = CNDate.calendar
         let display = date(2026, 7, 20)

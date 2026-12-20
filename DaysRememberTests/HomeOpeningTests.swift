@@ -51,6 +51,14 @@ final class AppEntryPointTests: XCTestCase {
         XCTAssertEqual(DeepLink(URL(string: "daysremember://day/trip/2026")!), .day("trip/2026"))
     }
 
+    func testLeadingCombiningMarkDoesNotRouteToAnotherDay() {
+        let plain = "trip"
+        let marked = "\u{0301}" + plain
+        let routes = [plain, marked].map { DeepLink(DeepLink.url(forDayID: $0)) }
+        XCTAssertEqual(routes, [.day(plain), .day(marked)])
+        XCTAssertEqual(DeepLink(URL(string: "daysremember://day/%CC%81trip")!), .day(marked))
+    }
+
     func testAPendingLinkIsTakenOnce() throws {
         let suite = "AppEntryPointTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

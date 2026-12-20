@@ -129,7 +129,7 @@ struct DayInfo {
         let diff = CNDate.daysBetween(todayStart, displayDate)
         let elapsed = CNDate.daysBetween(d.date, todayStart)
         // Years between the original date and the upcoming occurrence.
-        let anniversary = recurring ? max(0, anniversaryNumber(of: d, at: displayDate)) : nil
+        let anniversary = recurring && diff >= 0 ? max(0, anniversaryNumber(of: d, at: displayDate)) : nil
 
         return DayInfo(
             days: abs(diff),

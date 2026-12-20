@@ -26,6 +26,9 @@ struct HomeFacePicker: View {
             Text(title)
                 .font(Theme.sans(14, weight: selected ? .heavy : .medium))
                 .foregroundStyle(selected ? Theme.ink : Theme.ink2)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .padding(.horizontal, 10)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background {
                     if selected {

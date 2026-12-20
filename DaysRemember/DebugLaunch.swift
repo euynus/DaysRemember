@@ -99,7 +99,8 @@ enum DebugLaunch {
     static var isAutomated: Bool {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("--screen") || args.contains("--tab") || isFixture { return true }
-        if args.contains("--localized-samples") || args.contains("--seed-sync-conflicts") { return true }
+        if args.contains("--localized-samples") || args.contains("--seed-sync-conflicts")
+            || args.contains("--seed-widget-photo") || showOnboarding { return true }
         if ProcessInfo.processInfo.environment["DR_PIN_TODAY"] != nil { return true }
         return false
     }

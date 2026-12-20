@@ -406,6 +406,40 @@ final class CloudLibrarySyncTests: XCTestCase {
         }
     }
 
+    func testUnavailableAccountCanResumeWithAnEngineAndPendingChanges() throws {
+        try withDirectory { directory in
+            let url = directory.appending(path: "state.json")
+            var state = CloudLibraryState()
+            state.accountRecordName = "original-account"
+            try state.write(to: url)
+            let sync = CloudLibrarySync(stateURL: url)
+            defer { sync.stop() }
+            var account: String?
+            sync.onSettingsAccountChange = { account = $0 }
+            sync.start(days: [], categories: []) { _ in }
+            sync.zoneFetchFinished(error: nil)
+            sync.updateLocal(days: [day("pending")], categories: [])
+            XCTAssertEqual(account, "original-account")
+
+            XCTAssertFalse(sync.acceptAccountStatus(.temporarilyUnavailable))
+            XCTAssertNil(account)
+            sync.zoneFetchFinished(error: nil) // A late completion must not authorize the old account.
+            XCTAssertNil(account)
+            XCTAssertEqual(sync.status, .accountUnavailable)
+            XCTAssertTrue(sync.status.needsResume(hasEngine: true))
+            sync.fail(CKError(.notAuthenticated))
+            sync.zoneFetchFinished(error: nil)
+            XCTAssertNil(account)
+            XCTAssertEqual(sync.status, .accountUnavailable)
+            XCTAssertTrue(try CloudLibraryState.read(from: url).hasPendingChanges)
+            XCTAssertFalse(sync.acceptAccountStatus(.noAccount))
+            XCTAssertEqual(sync.status, .accountChanged)
+            XCTAssertFalse(sync.status.needsResume(hasEngine: true))
+            XCTAssertFalse(CloudLibrarySync.Status.zoneDeleted.needsResume(hasEngine: false))
+            XCTAssertFalse(CloudLibrarySync.Status.syncing.needsResume(hasEngine: true))
+        }
+    }
+
     /// A day with more text than a CloudKit record holds stays pending without holding back the rest.
     func testOversizedRecordDoesNotHoldBackOthers() throws {
         try withDirectory { directory in
@@ -497,6 +531,126 @@ final class CloudLibrarySyncTests: XCTestCase {
             XCTAssertEqual(persisted.records[CloudLibraryRecord.day(local).recordName]?.value, .day(remote))
             XCTAssertFalse(persisted.hasPendingChanges)
             XCTAssertEqual(sync.status, .accountChanged)
+        }
+    }
+
+    func testPendingDownloadDoesNotMaskAnEmptyLibraryAtLaunch() throws {
+        try withDirectory { directory in
+            let missing = [day("first"), day("second")]
+            let received = day("downloaded")
+            var state = CloudLibraryState()
+            for value in missing { try state.receive(record(value, directory: directory)) }
+            state.acknowledgeRemoteUpdate()
+            try state.receive(record(received, directory: directory))
+            state.hasFetched = true
+            state.accountChangePending = true
+            let file = directory.appending(path: "state.json")
+            try state.write(to: file)
+
+            let sync = CloudLibrarySync(stateURL: file)
+            defer { sync.stop() }
+            let interrupted = directory.appending(path: "interrupted.json")
+            sync.start(days: [], categories: []) { update in
+                XCTAssertEqual(update.upsertedDays, [received])
+                // Simulate termination after applying the download but before acknowledging it.
+                try FileManager.default.copyItem(at: file, to: interrupted)
+            }
+            let saved = try CloudLibraryState.read(from: file)
+            XCTAssertEqual(Set(sync.missingRecordNames), Set(missing.map { CloudLibraryRecord.day($0).recordName }))
+            XCTAssertFalse(saved.hasPendingChanges)
+            XCTAssertTrue(saved.pendingRemoteUpdate.isEmpty)
+
+            let relaunched = CloudLibrarySync(stateURL: interrupted)
+            defer { relaunched.stop() }
+            relaunched.start(days: [received], categories: []) { _ in }
+            XCTAssertEqual(relaunched.missingDayCount, missing.count)
+            XCTAssertFalse(try CloudLibraryState.read(from: interrupted).hasPendingChanges)
+        }
+    }
+
+    func testPendingInsertsDoNotMaskAPartiallyMissingLibrary() throws {
+        try withDirectory { directory in
+            let known = (1...6).map { day("known-\($0)") }
+            var state = CloudLibraryState()
+            for value in known { try state.receive(record(value, directory: directory)) }
+            state.acknowledgeRemoteUpdate()
+            for id in 1...5 { try state.receive(record(day("new-\(id)"), directory: directory)) }
+            state.hasFetched = true
+            state.accountChangePending = true
+            let file = directory.appending(path: "state.json")
+            try state.write(to: file)
+
+            let sync = CloudLibrarySync(stateURL: file)
+            defer { sync.stop() }
+            sync.start(days: [known[0]], categories: []) { _ in }
+            XCTAssertEqual(Set(sync.missingRecordNames), Set(known.dropFirst().map { CloudLibraryRecord.day($0).recordName }))
+            XCTAssertFalse(try CloudLibraryState.read(from: file).hasPendingChanges)
+        }
+    }
+
+    func testFailedCheckpointWriteAfterStartupReplayKeepsMissingDaysOutOfTheDeleteQueue() throws {
+        try withDirectory { directory in
+            let missing = (1...5).map { day("missing-\($0)") }
+            let received = day("downloaded")
+            let file = directory.appending(path: "checkpoint")
+            var state = CloudLibraryState()
+            for value in missing { try state.receive(record(value, directory: directory)) }
+            state.acknowledgeRemoteUpdate()
+            try state.receive(record(received, directory: directory))
+            state.hasFetched = true
+            state.accountChangePending = true
+            try state.write(to: file)
+
+            let sync = CloudLibrarySync(stateURL: file)
+            defer { sync.stop() }
+            var local: [Day] = []
+            sync.start(days: [], categories: []) { batch in
+                local += batch.upsertedDays
+                // The library accepted the download, but its acknowledgement cannot replace a directory.
+                try FileManager.default.removeItem(at: file)
+                try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+            }
+            XCTAssertEqual(local, [received])
+            try FileManager.default.removeItem(at: file)
+            let new = day("local edit")
+            sync.updateLocal(days: local + [new], categories: [])
+
+            let saved = try CloudLibraryState.read(from: file)
+            XCTAssertEqual(sync.missingDayCount, 5)
+            XCTAssertEqual(Set(sync.missingRecordNames), Set(missing.map { CloudLibraryRecord.day($0).recordName }))
+            XCTAssertFalse(saved.records.values.contains { $0.value == nil && $0.dirty })
+            XCTAssertTrue(saved.pendingRemoteUpdate.isEmpty)
+            XCTAssertEqual(saved.records[CloudLibraryRecord.day(new).recordName]?.value, .day(new))
+        }
+    }
+
+    func testFailedStartupDeliveryDoesNotTurnPendingDownloadsIntoDeletions() throws {
+        enum ApplyError: Error { case unavailable }
+        try withDirectory { directory in
+            let known = day("known"), pending = day("downloaded")
+            let category = CategoryDefinition(id: "custom.download", name: "Download", icon: "tag", colorToken: .sage, isSystem: false)
+            let file = directory.appending(path: "state.json")
+            var state = CloudLibraryState()
+            try state.receive(record(known, directory: directory))
+            state.acknowledgeRemoteUpdate()
+            try state.receive(record(pending, directory: directory))
+            try state.receive(CloudLibraryRecord.category(category).makeRecord(systemFields: nil, revision: "remote", assetDirectory: directory))
+            state.hasFetched = true
+            state.accountChangePending = true
+            try state.write(to: file)
+            let sync = CloudLibrarySync(stateURL: file)
+            defer { sync.stop() }
+            let unsent = day("unsent")
+            sync.start(days: [known, unsent], categories: []) { _ in throw ApplyError.unavailable }
+            let checkpoint = try CloudLibraryState.read(from: file)
+            XCTAssertEqual(checkpoint.records[CloudLibraryRecord.day(unsent).recordName]?.dirty, true)
+            sync.updateLocal(days: [known, unsent, day("new")], categories: [])
+
+            let saved = try CloudLibraryState.read(from: file)
+            XCTAssertFalse(saved.records.values.contains { $0.value == nil && $0.dirty })
+            XCTAssertEqual(saved.pendingRemoteUpdate.upsertedDays, [pending])
+            XCTAssertEqual(saved.pendingRemoteUpdate.upsertedCategories, [category])
+            XCTAssertTrue(sync.missingRecordNames.isEmpty)
         }
     }
 
