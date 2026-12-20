@@ -753,7 +753,7 @@ final class DayStore {
         var conflicted = false
         func merge<Value: Equatable>(_ edited: Value, from base: Value, onto current: Value) -> Value {
             guard edited != base else { return current }
-            if current != base && current != edited { conflicted = true }
+            if current != base, current != edited { conflicted = true }
             return edited
         }
         var updated = current
