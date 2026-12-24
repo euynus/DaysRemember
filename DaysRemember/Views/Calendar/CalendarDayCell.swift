@@ -3,7 +3,6 @@ import SwiftUI
 /// One day of the month grid: its number, lunar day or solar term, and a dot for its days.
 struct CalendarDayCell: View {
     @Environment(\.currentDay) private var today
-    @Environment(DayStore.self) private var store
     let year: Int
     /// 0-indexed.
     let month: Int
@@ -17,8 +16,6 @@ struct CalendarDayCell: View {
     var body: some View {
         let d = dayNumber
         let hasEvents = !events.isEmpty
-        let eventCategory = events.first.map { store.category(for: $0) }
-        let dotColor = eventCategory?.tintInk ?? Theme.muted
         let cal = CNDate.calendar
         let cellDate = cal.date(from: DateComponents(year: year, month: month + 1, day: d)) ?? today
         let marks = SolarTerms.marks(for: cellDate)
@@ -34,33 +31,34 @@ struct CalendarDayCell: View {
 
         let cell = VStack(spacing: 1) {
             Text(verbatim: String(d))
-                .numberFont(17, weight: .bold)
+                .font(Theme.sans(16, weight: isToday || hasEvents ? .bold : .medium))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .foregroundStyle(isToday ? Color.white : Theme.ink)
+                .foregroundStyle(isToday ? Color.white : hasEvents ? Theme.accent : Theme.ink)
             if let second = term ?? lunar {
                 Text(verbatim: second)
-                    .font(Theme.sans(9, weight: .medium))
+                    .font(Theme.sans(10, weight: .medium))
                     .lineLimit(2)
                     .minimumScaleFactor(0.6)
                     .multilineTextAlignment(.center)
-                    .foregroundStyle(isToday ? Color.white.opacity(0.8) : term != nil ? Theme.solarTerm : Theme.muted)
+                    .foregroundStyle(isToday ? Color.white.opacity(0.8) : hasEvents ? Theme.accent : term != nil ? Theme.solarTerm : Theme.muted)
                     .padding(.horizontal, 2)
             }
-            if hasEvents {
-                Circle()
-                    .fill(isToday ? Color.white : dotColor)
-                    .frame(width: 5, height: 5)
-                    .padding(.top, 1)
-            }
+            Circle()
+                .fill(isToday ? Color.white : Theme.accent)
+                .frame(width: 4, height: 4)
+                .opacity(hasEvents ? 1 : 0)
+                .accessibilityHidden(true)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .aspectRatio(0.85, contentMode: .fit)
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, minHeight: 48)
         .background {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(isToday ? Theme.ink : (eventCategory?.tint ?? .clear))
-                .padding(.horizontal, 2)
+            if isToday {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Theme.ink)
+                    .padding(.horizontal, 2)
+            }
         }
         // The whole cell is the target, not just its digits.
         .contentShape(Rectangle())

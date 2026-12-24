@@ -39,6 +39,23 @@ final class AppEntryPointTests: XCTestCase {
         CNDate.calendar.date(from: DateComponents(year: year, month: month, day: day))!
     }
 
+    func testMonthlyFeedUsesOccurrenceMonthAndKeepsPinsOnTheirDate() throws {
+        let today = date(2026, 4, 23)
+        let moon = try XCTUnwrap(SampleData.days.first { $0.id == "midautumn" })
+        let next = Day(id: "next", title: "next", date: date(2027, 9, 1), category: .life, photo: .home, pinned: true)
+        let early = Day(id: "early", title: "early", date: date(2026, 9, 2), category: .life, photo: .home)
+        let months = HomeMonth.sections([next, moon, early], today: today)
+        XCTAssertEqual(months.map(\.id), [date(2026, 9, 1), date(2027, 9, 1)])
+        XCTAssertEqual(months.map { $0.days.map(\.id) }, [["early", "midautumn"], ["next"]])
+    }
+
+    func testMonthlyPastFeedStartsWithMostRecentDay() {
+        let older = Day(id: "old", title: "old", date: date(2025, 12, 26), category: .life, photo: .home, pinned: true)
+        let recent = Day(id: "recent", title: "recent", date: date(2026, 1, 1), category: .life, photo: .home)
+        let months = HomeMonth.sections([older, recent], today: date(2026, 1, 2))
+        XCTAssertEqual(months.map(\.id), [date(2026, 1, 1), date(2025, 12, 1)])
+    }
+
     func testNewDayAndDayLinksRoute() {
         XCTAssertEqual(DeepLink(PendingLink.newDay), .newDay)
         XCTAssertEqual(DeepLink(DeepLink.url(forDayID: "wedding")), .day("wedding"))

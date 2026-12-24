@@ -57,22 +57,20 @@ struct DetailView: View {
         let tint = info.isPast ? Theme.memory : category.tint
         let ink = info.isPast ? Theme.memoryInk : category.tintInk
 
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    DetailCover(day: day, tint: tint)
-                    titleBlock(day: day, info: info, category: category, tint: tint, ink: ink)
-                    DetailCountdown(day: day, info: info, unit: $unit)
-                    DetailFacts(day: day, info: info)
-                    DetailTimeline(day: day, info: info, tint: tint, ink: ink)
-                    DetailMemory(day: day, onWrite: { editDay(currentDay) })
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 4)
-                .padding(.bottom, 24)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                DetailCover(day: day, tint: tint)
+                titleBlock(day: day, info: info)
+                DetailCountdown(day: day, info: info, unit: $unit)
+                DetailMemory(day: day, onWrite: { editDay(currentDay) })
+                DetailFacts(day: day, info: info, category: category)
+                DetailTimeline(day: day, info: info, tint: tint, ink: ink)
             }
-            .scrollIndicators(.hidden)
+            .padding(.horizontal, 18)
+            .padding(.top, 6)
+            .padding(.bottom, 24)
         }
+        .scrollIndicators(.hidden)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Theme.bg)
         .safeAreaBar(edge: .bottom, spacing: 0) {
@@ -139,19 +137,13 @@ struct DetailView: View {
 
     // MARK: - Cover and title
 
-    private func titleBlock(day: Day, info: DayInfo, category: CategoryDefinition, tint: Color, ink: Color) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(category.displayName)
-                .font(Theme.sans(12, weight: .bold))
-                .foregroundStyle(ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(tint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    private func titleBlock(day: Day, info: DayInfo) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
             Text(verbatim: day.title)
-                .font(Theme.sans(30, weight: .heavy, relativeTo: .title))
+                .font(Theme.serif(30, weight: .bold, relativeTo: .title))
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("detail.title")
             MetaRow(metaItems(day: day, info: info))
         }

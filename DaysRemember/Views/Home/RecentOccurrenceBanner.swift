@@ -49,7 +49,7 @@ struct RecentOccurrenceBanner: View {
         .padding(.trailing, 14)
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(category.tint, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityIdentifier("recentOccurrence.\(day.id)")
     }
 }

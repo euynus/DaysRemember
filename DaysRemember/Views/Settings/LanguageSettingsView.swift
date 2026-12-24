@@ -15,6 +15,7 @@ struct LanguageSettingsView: View {
                     } label: {
                         HStack(spacing: 12) {
                             Text(verbatim: option.displayName)
+                                .font(Theme.sans(16, weight: selection == option ? .semibold : .regular))
                                 .foregroundStyle(Theme.ink)
                             Spacer(minLength: 8)
                             Image(systemName: "checkmark")
@@ -26,6 +27,7 @@ struct LanguageSettingsView: View {
                         .frame(minHeight: 44)
                         .contentShape(.rect)
                     }
+                    .listRowBackground(Theme.card)
                     .accessibilityIdentifier("language.option.\(option.rawValue)")
                     .accessibilityAddTraits(selection == option ? .isSelected : [])
                 }

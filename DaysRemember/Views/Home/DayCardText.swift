@@ -19,7 +19,7 @@ enum DayCardText {
         return String(localized: "\(label)，\(Self.milestone(milestone))", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
     }
 
-    /// Short date and category under a grid card's title; past days show when they began.
+    /// Short date and category under a row's title; past days show when they began.
     static func meta(_ day: Day, info: DayInfo, category: CategoryDefinition) -> String {
         if info.isPast { return CNDate.full(day.date) }
         let date = day.lunar ? "\(CNDate.short(info.displayDate)) · \(Lunar.fmt(info.displayDate))"

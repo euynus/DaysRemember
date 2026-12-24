@@ -10,7 +10,7 @@ struct PageDots: View {
             ForEach(0..<count, id: \.self) { i in
                 Capsule()
                     .fill(color.opacity(i == index ? 1 : 0.3))
-                    .frame(width: i == index ? 16 : 6, height: 6)
+                    .frame(width: i == index ? 12 : 4, height: 4)
             }
         }
         .accessibilityHidden(true)

@@ -14,7 +14,7 @@ struct DetailCountdown: View {
         let countdownLabel = info.countdownText
         let other = info.isPast ? day.date : info.displayDate
         let breakdown = CountdownBreakdown.make(unit, between: today, and: other)
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: 4) {
             Button {
                 guard !info.isToday else { return }
                 let all = CountdownUnit.allCases
@@ -25,7 +25,8 @@ struct DetailCountdown: View {
                 Group {
                     if info.isToday {
                         Text("今天")
-                            .numberFont(64)
+                            .font(Theme.serif(44, relativeTo: .largeTitle))
+                            .foregroundStyle(Theme.accent)
                             .lineLimit(1)
                             .minimumScaleFactor(0.4)
                     } else if dynamicTypeSize.isAccessibilitySize {
@@ -37,14 +38,14 @@ struct DetailCountdown: View {
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.2)
                             Text(unitText(breakdown))
-                                .font(Theme.sans(18, weight: .heavy))
+                                .font(Theme.sans(16, weight: .medium))
                         }
                     } else {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             CountLabel(info: info)
                             countNumber(breakdown)
                             Text(unitText(breakdown))
-                                .font(Theme.sans(18, weight: .heavy))
+                                .font(Theme.sans(16, weight: .medium))
                         }
                         .lineLimit(1)
                         .minimumScaleFactor(0.4)
@@ -68,29 +69,36 @@ struct DetailCountdown: View {
 
     private func countNumber(_ breakdown: CountdownBreakdown) -> some View {
         Text(breakdown.value, format: .number)
-            .numberFont(breakdown.value >= 1_000 ? 84 : 108)
+            .font(Theme.serif(breakdown.value >= 1_000 ? 50 : 62, weight: .medium, relativeTo: .largeTitle))
             .monospacedDigit()
             .contentTransition(.numericText())
     }
 
     private var unitPicker: some View {
-        HStack(spacing: 6) {
-            if !dynamicTypeSize.isAccessibilitySize {
+        HStack(spacing: 4) {
+            ViewThatFits(in: .horizontal) {
                 Text("轻点数字切换")
                     .font(Theme.sans(12))
                     .foregroundStyle(Theme.muted)
+                    .fixedSize()
+                    .padding(.trailing, 8)
+                Color.clear.frame(width: 0, height: 0)
             }
+            Spacer(minLength: 0)
             ForEach(CountdownUnit.allCases, id: \.self) { value in
                 Button { unit = value } label: {
                     Text(unitName(value))
-                        .font(Theme.sans(12, weight: value == unit ? .heavy : .medium))
+                        .font(Theme.sans(13, weight: value == unit ? .semibold : .medium))
                         .foregroundStyle(value == unit ? Color.white : Theme.ink2)
-                        .padding(.horizontal, 10)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .padding(.horizontal, 7)
                         // The pill itself is at least 44pt wide, so the gaps between chips stay even.
-                        .frame(minWidth: 44, minHeight: 26)
-                        .background(value == unit ? Theme.ink : Theme.bg2, in: Capsule())
+                        .frame(minWidth: 44, minHeight: 30)
+                        .background(value == unit ? Theme.ink : Theme.bg2, in: .rect(cornerRadius: 10))
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
+                        .layoutPriority(1)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(value == unit ? .isSelected : [])

@@ -15,11 +15,11 @@ struct MilestoneStrip: View {
                             HStack(alignment: .firstTextBaseline, spacing: 3) {
                                 if milestone.daysUntil == 0 {
                                     Text("今天")
-                                        .numberFont(26)
+                                        .font(Theme.serif(26))
                                         .foregroundStyle(store.category(for: day).tintInk)
                                 } else {
                                     Text(milestone.daysUntil, format: .number)
-                                        .numberFont(26)
+                                        .font(Theme.serif(26))
                                         .foregroundStyle(store.category(for: day).tintInk)
                                     Text(String(localized: "countdown.daysLeftUnit", defaultValue: "\(milestone.daysUntil)天后",
                                                 bundle: AppLocalization.bundle, locale: AppLocalization.locale))
@@ -28,14 +28,14 @@ struct MilestoneStrip: View {
                                 }
                             }
                             Text(verbatim: "\(day.title) \(milestone.title)")
-                                .font(Theme.sans(13, weight: .bold))
+                                .font(Theme.sans(13, weight: .semibold))
                                 .foregroundStyle(Theme.ink)
                                 .lineLimit(1)
                         }
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
                         .frame(width: 160, alignment: .leading)
-                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     .buttonStyle(PressableTileStyle())
                     .dayContextMenu(day: day)

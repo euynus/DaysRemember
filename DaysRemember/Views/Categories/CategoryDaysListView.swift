@@ -15,8 +15,8 @@ struct CategoryDaysListView: View {
             if days.isEmpty {
                 ContentUnavailableView("还没有日子", systemImage: "calendar")
             } else {
-                DayGrid(days: days, onOpen: onOpen)
-                    .padding(.horizontal, 16)
+                DayList(days: days, onOpen: onOpen)
+                    .padding(.horizontal, 20)
                     .padding(.bottom, 22)
             }
         }

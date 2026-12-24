@@ -11,7 +11,8 @@ struct ShareActionBar: View {
     var body: some View {
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: 10))
-            : AnyLayout(HStackLayout(spacing: 16))
+            : AnyLayout(HStackLayout(spacing: 12))
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         return layout {
             Button(action: onSave) {
                 Label {
@@ -19,23 +20,25 @@ struct ShareActionBar: View {
                 } icon: {
                     if isSaving { ProgressView() } else { Image(systemName: "square.and.arrow.down") }
                 }
-                    .font(Theme.sans(16, weight: .heavy))
+                    .font(Theme.sans(16, weight: .semibold))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
-                    .padding(.horizontal, 20)
-                    .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : nil, minHeight: 52)
-                    .background(Theme.card, in: Capsule())
+                    .minimumScaleFactor(0.8)
+                    .padding(.horizontal, 16)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .background(Theme.card, in: shape)
+                    .overlay { shape.strokeBorder(Theme.hairlineStrong) }
             }
             .buttonStyle(PressScale(scale: 0.97))
             .disabled(isSaving)
             Button(action: onShare) {
                 Label("分享图片", systemImage: "square.and.arrow.up")
-                    .font(Theme.sans(16, weight: .heavy))
+                    .font(Theme.sans(16, weight: .semibold))
                     .foregroundStyle(Color.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(Theme.ink, in: Capsule())
+                    .background(Theme.ink, in: shape)
             }
             .buttonStyle(PressScale(scale: 0.97))
         }

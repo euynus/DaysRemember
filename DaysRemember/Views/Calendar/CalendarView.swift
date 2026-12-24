@@ -59,33 +59,48 @@ struct CalendarMonthView: View {
     var body: some View {
         let eventsByDay = computeEventsByDay()
         return ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
+            LazyVStack(alignment: .leading, spacing: 0) {
                 CalendarMonthGrid(year: year, month: month, eventsByDay: eventsByDay,
                                   onShowMonth: { showMonth(offset: $0) },
                                   onOpenCell: { events, date in openCell(events: events, date: date) },
                                   onAddOnDate: { addDay(date: $0) })
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                Text("本月日子")
-                    .font(Theme.sans(17, weight: .heavy, relativeTo: .headline))
-                    .foregroundStyle(Theme.ink)
-                    .padding(.horizontal, 4)
-                    .padding(.top, 8)
-                    .accessibilityAddTraits(.isHeader)
+                RowDivider().padding(.vertical, 8)
+                HStack {
+                    Text("本月日子")
+                        .font(Theme.sans(17, weight: .semibold, relativeTo: .headline))
+                        .foregroundStyle(Theme.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    FAB(systemName: "plus", size: 34, iconSize: 16, dark: true) {
+                        addDay(date: isShowingCurrentMonth ? today : monthDate)
+                    }
+                    .accessibilityLabel("添加日子")
+                    .accessibilityIdentifier("calendar.add")
+                }
                 if eventsByDay.isEmpty {
                     Text("本月没有记录的日子")
-                        .font(Theme.sans(15))
+                        .font(Theme.sans(14))
                         .foregroundStyle(Theme.muted)
-                        .frame(maxWidth: .infinity, minHeight: 60)
-                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .padding(.vertical, 8)
+                    if let next = nextEvent {
+                        Text("接下来")
+                            .font(Theme.sans(17, weight: .semibold, relativeTo: .headline))
+                            .foregroundStyle(Theme.ink)
+                            .padding(.top, 16)
+                            .accessibilityAddTraits(.isHeader)
+                        CalendarMonthRow(day: next.day, date: next.date, onOpen: onOpen)
+                            .dayContextMenu(day: next.day)
+                    }
                 } else {
                     ForEach(Self.monthEntries(eventsByDay)) { entry in
-                        CalendarMonthRow(day: entry.day, year: year, month: month, dayNumber: entry.dayNumber,
-                                         onOpen: onOpen)
+                        let date = CNDate.calendar.date(from: DateComponents(year: year, month: month + 1, day: entry.dayNumber))
+                        CalendarMonthRow(day: entry.day, date: date ?? monthDate, onOpen: onOpen)
                             .dayContextMenu(day: entry.day)
                     }
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 20)
             .padding(.top, 4)
             .padding(.bottom, 24)
         }
@@ -133,6 +148,15 @@ struct CalendarMonthView: View {
     }
 
     // MARK: - This-month list
+
+    /// The next occurrence after the displayed month, independent of feed pinning.
+    private var nextEvent: (day: Day, date: Date)? {
+        guard let start = CNDate.calendar.date(byAdding: .month, value: 1, to: monthDate) else { return nil }
+        return store.days.lazy.compactMap { day -> (day: Day, date: Date)? in
+            let info = DayInfo.compute(day, today: start)
+            return info.isPast ? nil : (day, info.displayDate)
+        }.min { $0.date < $1.date }
+    }
 
     private struct MonthEntry: Identifiable {
         let dayNumber: Int

@@ -21,7 +21,7 @@ struct DayEditorDatePickerSheet: View {
                 .accessibilityIdentifier("cancelDayDatePicker")
                 Spacer()
                 Text(solar ? String(localized: "选择日期", bundle: AppLocalization.bundle, locale: AppLocalization.locale) : String(localized: "选择农历日期", bundle: AppLocalization.bundle, locale: AppLocalization.locale))
-                    .font(Theme.sans(16, weight: .bold)).foregroundStyle(Theme.ink)
+                    .font(Theme.serif(17, relativeTo: .headline)).foregroundStyle(Theme.ink)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("dayDatePickerTitle")
@@ -29,7 +29,7 @@ struct DayEditorDatePickerSheet: View {
                 Button(action: onConfirm) {
                     Text("完成")
                         .font(Theme.sans(15, weight: .bold))
-                        .foregroundStyle(Theme.ink)
+                        .foregroundStyle(Theme.accent)
                         .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
                         .contentShape(.rect)
                 }
@@ -46,7 +46,7 @@ struct DayEditorDatePickerSheet: View {
                     .environment(\.locale, AppLocalization.locale)
                     .environment(\.calendar, CNDate.calendar)
                     .environment(\.timeZone, CNDate.calendar.timeZone)
-                    .tint(Theme.ink)
+                    .tint(Theme.accent)
                     .labelsHidden()
                     .padding(.horizontal, 16)
                     .accessibilityIdentifier("daySolarDatePicker")

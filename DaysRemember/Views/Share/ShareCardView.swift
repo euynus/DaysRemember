@@ -57,45 +57,50 @@ struct ShareCardView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            NavHeader(title: String(localized: "分享", bundle: AppLocalization.bundle, locale: AppLocalization.locale), onClose: { dismiss() })
-            templatePicker
-                .padding(.horizontal, 24)
-                .padding(.bottom, 8)
-            HStack(spacing: 14) {
-                Text("比例").font(Theme.sans(15)).foregroundStyle(Theme.ink)
-                Spacer(minLength: 8)
-                SegPicker(title: String(localized: "比例", bundle: AppLocalization.bundle, locale: AppLocalization.locale),
-                          options: [(Ratio.natural, String(localized: "卡片", bundle: AppLocalization.bundle, locale: AppLocalization.locale)),
-                                    (Ratio.portrait, "3:4")], selection: $ratio)
-                    .accessibilityIdentifier("share.ratio")
-            }
-            .cardRow()
-            .padding(.horizontal, 6)
-            // Days without a note have nothing to include.
-            if !day.note.isEmpty {
-                ToggleCell(label: String(localized: "包含笔记", bundle: AppLocalization.bundle, locale: AppLocalization.locale), isOn: $includeNote)
-                    .accessibilityIdentifier("share.includeNote")
-                    .padding(.horizontal, 6)
-            }
-            ScrollView {
+        ScrollView {
+            VStack(spacing: 16) {
+                templatePicker
                 VStack(spacing: 0) {
-                    card
-                        .frame(width: Self.cardWidth, height: ratio == .portrait ? Self.portraitCardHeight : nil)
-                        .environment(\.dynamicTypeSize, .large)
-                        .shadow(color: Theme.ink.opacity(0.10), radius: 18, y: 8)
+                    HStack(spacing: 12) {
+                        Text("比例").font(Theme.sans(15)).foregroundStyle(Theme.ink)
+                        Spacer(minLength: 0)
+                        SegPicker(title: String(localized: "比例", bundle: AppLocalization.bundle, locale: AppLocalization.locale),
+                                  options: [(Ratio.natural, String(localized: "卡片", bundle: AppLocalization.bundle, locale: AppLocalization.locale)),
+                                            (Ratio.portrait, "3:4")], selection: $ratio)
+                            .accessibilityIdentifier("share.ratio")
+                    }
+                    .frame(minHeight: 48)
+                    if !day.note.isEmpty {
+                        RowDivider()
+                        Toggle("包含笔记", isOn: $includeNote)
+                            .font(Theme.sans(15))
+                            .foregroundStyle(Theme.ink)
+                            .tint(Theme.accent)
+                            .frame(minHeight: 48)
+                            .accessibilityIdentifier("share.includeNote")
+                    }
                 }
-                .padding(.top, 12)
-                .padding(.horizontal, 24)
-                .padding(.bottom, 24)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 4)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                card
+                    .frame(width: Self.cardWidth, height: ratio == .portrait ? Self.portraitCardHeight : nil)
+                    .environment(\.dynamicTypeSize, .large)
+                    .shadow(color: Theme.ink.opacity(0.07), radius: 10, y: 5)
+                    .padding(.top, 4)
             }
-            .scrollIndicators(.hidden)
+            .padding(.horizontal, 18)
+            .padding(.bottom, 24)
+        }
+        .scrollIndicators(.hidden)
+        .safeAreaBar(edge: .top, spacing: 0) {
+            NavHeader(title: String(localized: "分享", bundle: AppLocalization.bundle, locale: AppLocalization.locale), onClose: { dismiss() })
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Theme.bg)
         .safeAreaInset(edge: .bottom) {
             ShareActionBar(isSaving: isSaving, onSave: saveToPhotos, onShare: presentShareSheet)
-                .padding(.horizontal, 24)
+                .padding(.horizontal, 18)
                 .padding(.vertical, 12)
                 .background(Theme.bg)
         }
@@ -189,7 +194,7 @@ struct ShareCardView: View {
         withAnimation(.easeInOut(duration: 0.25)) { savedToast = nil }
     }
 
-    // MARK: - Template chips
+    // MARK: - Templates
 
     private var templatePicker: some View {
         Picker("分享模板", selection: $template) {

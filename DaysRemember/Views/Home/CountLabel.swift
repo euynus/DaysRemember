@@ -7,7 +7,7 @@ struct CountLabel: View {
     var body: some View {
         Text(info.isPast ? String(localized: "countdown.since", defaultValue: "已经", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
              : String(localized: "countdown.ahead", defaultValue: "还有", bundle: AppLocalization.bundle, locale: AppLocalization.locale))
-            .font(Theme.sans(13, weight: .bold))
+            .font(Theme.sans(13, weight: .medium))
             .foregroundStyle(Theme.onPastel)
     }
 }

@@ -5,6 +5,7 @@ struct NotificationsView: View {
     @Environment(AppSettings.self) var settings
     @Environment(DayStore.self) var store
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private let manager = NotificationManager.shared
     /// False when pushed from 我的, which shows the system navigation bar instead.
     var showsHeader = true
@@ -74,9 +75,12 @@ struct NotificationsView: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if manager.authorizationStatus == .denied { NotificationPermissionBanner().padding(.bottom, 18) }
-                    ReminderPreviewCard(onEnable: { Task { await reschedule(requestPermission: true) } })
-                        .padding(.bottom, 26)
+                    if manager.authorizationStatus == .denied {
+                        NotificationPermissionBanner().padding(.bottom, 22)
+                    } else {
+                        ReminderPreviewCard(onEnable: { Task { await reschedule(requestPermission: true) } })
+                            .padding(.bottom, 22)
+                    }
                     if let error = manager.lastError {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(error).font(Theme.sans(13)).foregroundStyle(Theme.danger)
@@ -119,8 +123,8 @@ struct NotificationsView: View {
 
                     ReminderScheduleSummary().padding(.top, 18)
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 18)
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
                 .padding(.bottom, 24)
             }
             .scrollIndicators(.hidden)
@@ -137,14 +141,21 @@ struct NotificationsView: View {
         }
     }
 
+    /// A large time picker gets its own line so the label stays readable.
+    private var timeLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(spacing: 14))
+    }
+
     // MARK: - Greeting time row
 
     private var greetingTimeRow: some View {
-        HStack(spacing: 14) {
+        timeLayout {
             Text("问候时间")
                 .font(Theme.sans(15))
                 .foregroundStyle(Theme.ink)
-            Spacer(minLength: 8)
+            if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
             DatePicker("问候时间", selection: greetingTime, displayedComponents: .hourAndMinute)
                 .labelsHidden()
                 .environment(\.calendar, CNDate.calendar)
@@ -153,13 +164,14 @@ struct NotificationsView: View {
                 .tint(Theme.accent)
                 .accessibilityIdentifier("greetingTimePicker")
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .cardRow()
     }
 
     // MARK: - Daily reminder time row
 
     private var timeRow: some View {
-        HStack(spacing: 14) {
+        timeLayout {
             // Styled as the toggles beside it.
             VStack(alignment: .leading, spacing: 4) {
                 Text("提醒时间")
@@ -169,7 +181,7 @@ struct NotificationsView: View {
                     .font(Theme.sans(12))
                     .foregroundStyle(Theme.ink2)
             }
-            Spacer(minLength: 8)
+            if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
             DatePicker("提醒时间", selection: reminderTime, displayedComponents: .hourAndMinute)
                 .labelsHidden()
                 .environment(\.calendar, CNDate.calendar)
@@ -177,6 +189,7 @@ struct NotificationsView: View {
                 .environment(\.locale, AppLocalization.locale)
                 .tint(Theme.accent)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .cardRow()
     }
 }

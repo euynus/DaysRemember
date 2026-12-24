@@ -11,8 +11,7 @@ struct MilestoneProgress: View {
             Text(DayCardText.milestone(milestone))
                 .font(Theme.sans(12, weight: .bold))
                 .foregroundStyle(ink)
-                .lineLimit(1)
-                .fixedSize()
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

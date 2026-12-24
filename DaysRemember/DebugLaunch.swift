@@ -16,7 +16,7 @@ enum DebugLaunch {
 
     /// `DaysRememberApp` builds its store first, so the language is reset before anything reads it.
     static func makeStore() -> DayStore {
-        resetLanguage()
+        resetPreferences()
         if ProcessInfo.processInfo.arguments.contains("--ui-polish-fixture") {
             let name = "UIPolishUITests.\(UUID().uuidString)"
             guard let defaults = UserDefaults(suiteName: name) else {
@@ -59,13 +59,14 @@ enum DebugLaunch {
         return DayStore(defaults: defaults, photoDirectory: directory)
     }
 
-    /// Fixture launches and unit tests start from the system language, so a run stopped before
+    /// Fixture launches and unit tests start with postcards and the system language, so a run stopped before
     /// it restored the language can't leave later runs in another one. A launch that needs one
     /// passes `-app.language.v1 <code>`, which overrides the stored choice; a relaunch without a
     /// fixture argument keeps the language its test chose.
-    private static func resetLanguage() {
+    private static func resetPreferences() {
         guard isFixture || isUnitTesting else { return }
         SharedStorage.defaults.removeObject(forKey: AppLocalization.languageKey)
+        UserDefaults.standard.removeObject(forKey: HomeLayout.preferenceKey)
     }
 
     enum Screen: String {

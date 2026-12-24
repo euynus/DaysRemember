@@ -5,15 +5,15 @@ struct DayWidgetEmptyState: View {
     let selectionMissing: Bool
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             Image(systemName: "calendar")
-                .font(.title)
-                .foregroundStyle(Theme.ink2)
+                .font(Theme.symbol(25, weight: .medium))
+                .foregroundStyle(Theme.accent)
             Text(selectionMissing
                  ? String(localized: "日子已删除", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
                  : String(localized: "还没有日子", bundle: AppLocalization.bundle, locale: AppLocalization.locale))
-                .font(Theme.sans(13))
-                .foregroundStyle(Theme.ink2)
+                .font(Theme.serif(15))
+                .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
         }
         // A widget has fixed physical bounds, as for the card.

@@ -1,7 +1,7 @@
 import SwiftUI
 import WidgetKit
 
-/// The days-list widget: the next few days, pinned first, each on its category's pastel. Shared
+/// The days-list widget: the next few days, pinned first, with a category marker. Shared
 /// by WidgetKit and the in-app gallery so previews use the real layout.
 struct DayListWidgetCard: View {
     let days: [Day]
@@ -15,20 +15,24 @@ struct DayListWidgetCard: View {
     nonisolated static func capacity(large: Bool) -> Int { large ? 6 : 3 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: large ? 8 : 6) {
+        VStack(alignment: .leading, spacing: 0) {
             if days.isEmpty {
-                Text(String(localized: "还没有日子", bundle: AppLocalization.bundle, locale: AppLocalization.locale))
-                    .font(Theme.sans(15, weight: .heavy))
-                    .foregroundStyle(Theme.ink2)
+                DayWidgetEmptyState(selectionMissing: false)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ForEach(days.prefix(Self.capacity(large: large))) { day in
                     Link(destination: DeepLink.url(forDayID: day.id)) { row(day) }
+                        .overlay(alignment: .top) {
+                            if renderingMode == .fullColor && day.id != days.first?.id {
+                                Rectangle().fill(Theme.hairline).frame(height: 1)
+                            }
+                        }
                 }
                 Spacer(minLength: 0)
             }
         }
-        .padding(12)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         // A widget has fixed physical bounds, unlike the surrounding app controls.
         .dynamicTypeSize(...DynamicTypeSize.large)
@@ -37,27 +41,29 @@ struct DayListWidgetCard: View {
     private func row(_ day: Day) -> some View {
         let info = DayInfo.compute(day, today: today)
         let token = colorTokens[day.id] ?? CategoryDefinition.colorToken(for: day, in: CategoryDefinition.system)
-        let tint = info.isPast ? Theme.memory : token.soft
         let ink = info.isPast ? Theme.memoryInk : token.color
         return HStack(spacing: 10) {
+            Circle()
+                .fill(ink)
+                .frame(width: 6, height: 6)
+                .widgetAccentable()
             VStack(alignment: .leading, spacing: 1) {
                 Text(day.title)
-                    .font(Theme.sans(14, weight: .heavy))
+                    .font(Theme.sans(large ? 15 : 14, weight: .semibold))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                 Text(CNDate.short(info.isPast ? day.date : info.displayDate))
-                    .font(Theme.sans(11, weight: .bold))
-                    .foregroundStyle(ink)
-                    .widgetAccentable()
+                    .font(Theme.sans(11))
+                    .foregroundStyle(Theme.ink2)
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(info.isToday ? String(localized: "今天", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
                      : info.days.formatted(.number.locale(AppLocalization.locale)))
-                    .font(Theme.number(info.isToday ? 17 : 24))
+                    .font(Theme.sans(info.isToday ? 16 : 21, weight: .semibold))
                     .monospacedDigit()
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(info.isToday ? Theme.accent : Theme.ink)
                     .widgetAccentable()
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -68,15 +74,14 @@ struct DayListWidgetCard: View {
                         .font(Theme.sans(10))
                         .foregroundStyle(Theme.ink2)
                         .lineLimit(1)
+                        .fixedSize()
                 }
             }
+            .layoutPriority(1)
         }
-        .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: large ? 46 : 38)
-        // Tinted and clear Home Screens draw in one tint by opacity; a filled row would be a block.
-        .background(renderingMode == .fullColor ? tint : Color.clear,
-                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .frame(minHeight: 34, maxHeight: large ? 56 : 50)
+        .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "\(day.title)，\(info.compactCountdownText)，\(CNDate.full(info.displayDate))",
                                    bundle: AppLocalization.bundle, locale: AppLocalization.locale))

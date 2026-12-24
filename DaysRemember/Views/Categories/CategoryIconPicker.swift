@@ -18,12 +18,12 @@ struct CategoryIconPicker: View {
                     Button {
                         icon = choice.symbol
                     } label: {
-                        let tile = RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        let tile = RoundedRectangle(cornerRadius: 14, style: .continuous)
                         Image(systemName: choice.symbol)
-                            .font(Theme.symbol(24))
+                            .font(Theme.symbol(21))
                             .foregroundStyle(selected ? colorToken.color : Theme.ink2)
                             .frame(maxWidth: .infinity)
-                            .frame(minHeight: 56)
+                            .frame(minHeight: 50)
                             .background(selected ? colorToken.soft : Theme.card, in: tile)
                             .overlay {
                                 if selected { tile.strokeBorder(colorToken.color, lineWidth: 2) }

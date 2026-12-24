@@ -65,7 +65,7 @@ struct DayEditorView: View {
                 SectionHeader(String(localized: "心情笔记", bundle: AppLocalization.bundle, locale: AppLocalization.locale)).padding(.bottom, 10)
                 DayEditorNotes(note: $draft.note)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 18)
             .padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
@@ -163,13 +163,14 @@ struct DayEditorView: View {
     private var titleField: some View {
         TextField("", text: $draft.title,
                   prompt: Text("给这一天起个名字").foregroundStyle(Theme.muted))
-            .font(Theme.sans(22, weight: .heavy))
+            .font(Theme.serif(20))
             .foregroundStyle(Theme.ink)
-            .tint(Theme.ink)
+            .tint(Theme.accent)
             .submitLabel(.done)
             .padding(.vertical, 14)
             .padding(.horizontal, 16)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(Theme.card, in: .rect(cornerRadius: 14))
+            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.hairline).allowsHitTesting(false) }
             .accessibilityLabel("日子名称")
             .accessibilityIdentifier("dayTitleField")
             .focused($titleFocused)
@@ -193,7 +194,7 @@ struct DayEditorView: View {
                     showTemplateGallery = true
                 } label: {
                     Label("模板插图", systemImage: "square.grid.2x2")
-                        .font(Theme.sans(14, weight: .semibold))
+                        .font(Theme.sans(16, weight: .semibold, relativeTo: .headline))
                         .foregroundStyle(Theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(minHeight: 44)

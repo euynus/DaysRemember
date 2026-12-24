@@ -36,9 +36,9 @@ struct CalendarMonthGrid: View {
                         .padding(.bottom, 8)
                 }
             }
-            LazyVGrid(columns: cols, spacing: 4) {
-                ForEach(0..<42, id: \.self) { i in
-                    let inMonth = i >= firstWeekday && i < firstWeekday + dayCount
+            LazyVGrid(columns: cols, spacing: 3) {
+                ForEach(0..<(firstWeekday + dayCount), id: \.self) { i in
+                    let inMonth = i >= firstWeekday
                     let d = i - firstWeekday + 1
                     // One container per cell, so a lazy grid cell's identity doesn't depend on the branch.
                     ZStack {
@@ -47,15 +47,13 @@ struct CalendarMonthGrid: View {
                                             isToday: isCurrentMonth && d == todayDay, onOpen: onOpenCell,
                                             onAdd: onAddOnDate)
                         } else {
-                            Color.clear.aspectRatio(0.85, contentMode: .fit)
+                            Color.clear.frame(height: 48)
                         }
                     }
                 }
             }
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 14)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .padding(.vertical, 8)
         .contentShape(Rectangle())
         // Horizontal swipes change month; vertical drags still scroll the page.
         .simultaneousGesture(

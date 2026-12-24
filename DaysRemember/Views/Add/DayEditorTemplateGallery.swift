@@ -13,7 +13,7 @@ struct DayEditorTemplateGallery: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Text("模板插图")
-                    .font(Theme.sans(18, weight: .bold))
+                    .font(Theme.serif(19, relativeTo: .headline))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -71,11 +71,12 @@ struct DayEditorTemplateGallery: View {
             VStack(alignment: .leading, spacing: 10) {
                 Color.clear
                     .aspectRatio(4.0 / 3.0, contentMode: .fit)
-                    .overlay { FlatCover(style: preset).padding(14) }
-                    .background(tint, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .background(tint)
+                    .overlay { PostcardArtwork(style: preset, standalone: true) }
+                    .clipShape(.rect(cornerRadius: 14))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .strokeBorder(selected ? Theme.ink : .clear, lineWidth: 2.5)
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(selected ? Theme.accent : .clear, lineWidth: 2)
                     }
                 HStack(alignment: .top, spacing: 8) {
                     Text(preset.displayName)

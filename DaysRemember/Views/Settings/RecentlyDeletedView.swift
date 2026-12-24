@@ -14,9 +14,9 @@ struct RecentlyDeletedView: View {
             ForEach(store.deletedDays) { entry in
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(entry.day.title).font(.headline)
+                        Text(entry.day.title).font(Theme.serif(17)).foregroundStyle(Theme.ink)
                         Text(entry.deletedAt, format: .dateTime.year().month().day())
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(Theme.sans(12)).foregroundStyle(Theme.muted)
                     }
                     Spacer(minLength: 8)
                     Button { store.restoreDeletedDay(id: entry.id) } label: {
@@ -36,6 +36,7 @@ struct RecentlyDeletedView: View {
                     .accessibilityLabel("永久删除\(entry.day.title)")
                     .buttonStyle(.borderless)
                 }
+                .listRowBackground(Theme.card)
             }
         }
         .scrollContentBackground(.hidden)

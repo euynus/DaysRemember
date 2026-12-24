@@ -14,63 +14,77 @@ struct DayWidgetCard: View {
     private var info: DayInfo { DayInfo.compute(day, today: today) }
 
     var body: some View {
-        Group {
+        let landscape = day.photoData == nil && renderingMode == .fullColor
+        return Group {
             switch size {
             case .small:
-                VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .top, spacing: 4) {
                         date
                         Spacer(minLength: 0)
                         cover
-                            .frame(width: 58, height: 58)
+                            .frame(width: 48, height: 48)
                     }
-                    Spacer(minLength: 2)
-                    countdown
+                    Spacer(minLength: 0)
                     title
+                    countdown
                 }
             case .medium:
-                HStack(spacing: 12) {
-                    // The date shares the eyebrow's row: under the count it would leave the column
-                    // taller than a medium widget, and be cut short.
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) { eyebrow; Spacer(minLength: 0); date }
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 8) { eyebrow; date }
                         title
                         Spacer(minLength: 0)
                         countdown
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    cover
-                        .frame(width: 112)
+                    if landscape {
+                        Spacer(minLength: 0).frame(width: 96)
+                    } else {
+                        cover.frame(width: 104)
+                    }
                 }
             case .large:
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 9) {
                     HStack { eyebrow; Spacer(); date }
-                    cover
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    if landscape {
+                        PostcardArtwork(style: day.photo, standalone: true)
+                            .background(Theme.bg2)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    } else {
+                        cover
+                    }
                     title
                     countdown
                 }
             }
         }
-        .padding(size == .small ? 14 : 18)
+        .padding(size == .small ? 13 : 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         // Tinted, clear and StandBy modes remove the container background and draw the rest in one
         // tint by opacity, so an opaque card of its own would be a solid block there.
-        .background(renderingMode == .fullColor ? palette.tint : Color.clear)
+        .background {
+            if renderingMode == .fullColor {
+                if landscape && size == .medium {
+                    PostcardArtwork(style: day.photo)
+                } else {
+                    Theme.bg
+                }
+            }
+        }
         // A widget has fixed physical bounds, unlike the surrounding app controls.
         .dynamicTypeSize(...DynamicTypeSize.large)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilitySummary)
     }
 
-    /// The card's pastel and the colour drawn on it; count-up days are lavender.
-    private var palette: (tint: Color, ink: Color) {
-        if info.isPast { return (Theme.memory, Theme.memoryInk) }
+    private var categoryInk: Color {
+        if info.isPast { return Theme.memoryInk }
         let token = colorToken ?? CategoryDefinition.colorToken(for: day, in: CategoryDefinition.system)
-        return (token.soft, token.color)
+        return token.color
     }
 
-    /// A photo keeps its own tile; a preset is the flat illustration on the pastel.
+    /// Compact and monochrome surfaces keep the selected illustration on transparent paper.
     @ViewBuilder
     private var cover: some View {
         if day.photoData != nil {
@@ -93,30 +107,28 @@ struct DayWidgetCard: View {
     private var eyebrow: some View {
         Text(info.isToday ? String(localized: "就是今天", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
              : info.isPast ? String(localized: "时光记忆", bundle: AppLocalization.bundle, locale: AppLocalization.locale) : String(localized: "即将到来", bundle: AppLocalization.bundle, locale: AppLocalization.locale))
-            .font(Theme.sans(11, weight: .heavy))
-            .foregroundStyle(palette.ink)
+            .font(Theme.sans(11, weight: .semibold))
+            .foregroundStyle(categoryInk)
             .lineLimit(1)
             .widgetAccentable()
     }
 
     private var title: some View {
         Text(day.title)
-            .font(Theme.sans(size == .small ? 14 : 17, weight: .heavy))
+            .font(Theme.serif(size == .small ? 16 : size == .medium ? 19 : 23, weight: .bold))
             .foregroundStyle(Theme.ink)
-            .lineLimit(size == .medium ? 2 : 1)
+            .lineLimit(size == .small ? 1 : 2)
             .minimumScaleFactor(0.7)
     }
 
     private var countdown: some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
             Text(info.isToday ? String(localized: "今天", bundle: AppLocalization.bundle, locale: AppLocalization.locale) : info.days.formatted(.number.locale(AppLocalization.locale)))
-                .font(Theme.number(info.isToday ? 26 : size == .small ? 42 : 52))
-                .monospacedDigit()
+                .font(Theme.serif(info.isToday ? 26 : size == .small ? 38 : size == .medium ? 44 : 54, weight: .medium))
                 .foregroundStyle(Theme.ink)
-                // Takes the accent tint, as it takes the accent colour in full colour.
                 .widgetAccentable()
                 .lineLimit(1)
-                .minimumScaleFactor(0.5)
+                .minimumScaleFactor(0.4)
             if !info.isToday {
                 Text(info.isPast
                      ? String(localized: "widget.daysAgoUnit", defaultValue: "天前", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
@@ -133,8 +145,8 @@ struct DayWidgetCard: View {
     /// room the date needed and cut it to 「1月…」, though the row had space to spare.
     private var date: some View {
         Text(CNDate.short(info.isPast ? day.date : info.displayDate))
-            .font(Theme.sans(11, weight: .bold))
-            .foregroundStyle(palette.ink)
+            .font(Theme.sans(11, weight: .medium))
+            .foregroundStyle(size == .small ? categoryInk : Theme.ink2)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             .fixedSize(horizontal: true, vertical: false)

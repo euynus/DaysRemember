@@ -1,50 +1,53 @@
 import SwiftUI
 
-/// A day in the 本月日子 list, on its category's pastel.
+/// A dated occurrence in the agenda, which can differ from the next one on Home.
 struct CalendarMonthRow: View {
     @Environment(\.currentDay) private var today
     @Environment(DayStore.self) private var store
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let day: Day
-    let year: Int
-    /// 0-indexed.
-    let month: Int
-    let dayNumber: Int
+    let date: Date
     var onOpen: (Day) -> Void = { _ in }
 
     var body: some View {
-        let metadata = subtitle(for: day, label: store.category(for: day).displayName)
-        let date = CNDate.calendar.date(from: DateComponents(year: year, month: month + 1, day: dayNumber)) ?? today
         let category = store.category(for: day)
+        let metadata = subtitle(for: day, label: category.displayName)
+        let cal = CNDate.calendar
+        let dateText = cal.isDate(date, equalTo: today, toGranularity: .year) ? CNDate.short(date) : CNDate.full(date)
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 12))
         return Button { onOpen(day) } label: {
-            HStack(alignment: .center, spacing: 12) {
+            layout {
                 if !dynamicTypeSize.isAccessibilitySize {
                     CoverArt(day: day, photoCornerRadius: 12, maximumPixelSize: 192, decodesAsynchronously: true)
-                        .frame(width: 52, height: 52)
+                        .frame(width: 44, height: 44)
+                        .background(category.tint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .accessibilityHidden(true)
                 }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(CNDate.short(date))
-                        .font(Theme.sans(12, weight: .heavy))
-                        .foregroundStyle(category.tintInk)
+                VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: day.title)
-                        .font(Theme.sans(16, weight: .heavy))
+                        .font(Theme.sans(16, weight: .semibold))
                         .foregroundStyle(Theme.ink)
                     Text(verbatim: metadata)
                         .font(Theme.sans(12))
-                        .foregroundStyle(Theme.onPastel)
+                        .foregroundStyle(Theme.muted)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                Text(dateText)
+                    .font(Theme.sans(14, weight: .medium))
+                    .foregroundStyle(cal.isDate(date, inSameDayAs: today) ? Theme.accent : Theme.ink2)
+                    .layoutPriority(1)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 10)
-            .background(category.tint, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .overlay(alignment: .bottom) { RowDivider() }
+            .contentShape(.rect)
         }
         .buttonStyle(PressableTileStyle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(String(localized: "\(CNDate.short(date))，\(day.title)，\(metadata)", bundle: AppLocalization.bundle, locale: AppLocalization.locale))
+        .accessibilityLabel(String(localized: "\(CNDate.full(date))，\(day.title)，\(metadata)", bundle: AppLocalization.bundle, locale: AppLocalization.locale))
         .accessibilityHint("查看日子详情")
         .accessibilityInputLabels([day.title])
     }

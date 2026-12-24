@@ -18,25 +18,21 @@ struct DayEditorForm: View {
             Button {
                 onPickDate()
             } label: {
-                HStack(spacing: 14) {
-                    Text("日期").font(Theme.sans(15, weight: .semibold)).foregroundStyle(Theme.ink)
-                    Spacer(minLength: 8)
-                    VStack(alignment: .trailing, spacing: 1) {
-                        Text(CNDate.full(selectedDate))
-                            .font(Theme.sans(14, weight: .semibold))
-                            .foregroundStyle(Theme.ink2)
-                        if !solar {
-                            Text("农历 \(Lunar.fmt(selectedDate))")
-                                .font(Theme.sans(12, weight: .medium))
-                                .foregroundStyle(Theme.muted)
+                row(label: String(localized: "日期", bundle: AppLocalization.bundle, locale: AppLocalization.locale)) {
+                    HStack(spacing: 8) {
+                        VStack(alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
+                            Text(CNDate.full(selectedDate))
+                                .font(Theme.sans(14, weight: .medium))
+                                .foregroundStyle(Theme.ink2)
+                            if !solar {
+                                Text("农历 \(Lunar.fmt(selectedDate))")
+                                    .font(Theme.sans(12, weight: .medium))
+                                    .foregroundStyle(Theme.muted)
+                            }
                         }
+                        disclosure
                     }
-                    Image(systemName: "chevron.right")
-                        .font(Theme.symbol(12, weight: .semibold))
-                        .foregroundStyle(Theme.muted)
-                        .accessibilityHidden(true)
                 }
-                .cardRow()
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressScale(scale: 0.99))
@@ -62,9 +58,9 @@ struct DayEditorForm: View {
             } label: {
                 row(label: String(localized: "提醒", bundle: AppLocalization.bundle, locale: AppLocalization.locale)) {
                     HStack(spacing: 8) {
-                        VStack(alignment: .trailing, spacing: 2) {
+                        VStack(alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
                             Text(Day.reminderSummary(for: reminderOffsets))
-                                .font(Theme.sans(14, weight: .semibold))
+                                .font(Theme.sans(14, weight: .medium))
                                 .foregroundStyle(Theme.ink2)
                             if let reminderTime, reminderOffsets != [] {
                                 Text(CNDate.time(hour: reminderTime.hour, minute: reminderTime.minute))
@@ -72,10 +68,7 @@ struct DayEditorForm: View {
                                     .foregroundStyle(Theme.muted)
                             }
                         }
-                        Image(systemName: "chevron.right")
-                            .font(Theme.symbol(12, weight: .semibold))
-                            .foregroundStyle(Theme.muted)
-                            .accessibilityHidden(true)
+                        disclosure
                     }
                 }
                 .contentShape(Rectangle())
@@ -84,20 +77,24 @@ struct DayEditorForm: View {
             .accessibilityIdentifier("dayReminderSettingsButton")
 
             RowDivider()
-            HStack(spacing: 14) {
-                Text("地点").font(Theme.sans(15, weight: .semibold)).foregroundStyle(Theme.ink)
-                Spacer(minLength: 8)
+            row(label: String(localized: "地点", bundle: AppLocalization.bundle, locale: AppLocalization.locale)) {
                 TextField("可选", text: $location)
-                    .font(Theme.sans(14, weight: .semibold))
+                    .font(Theme.sans(15))
                     .foregroundStyle(Theme.ink2)
-                    .tint(Theme.ink)
-                    .multilineTextAlignment(.trailing)
+                    .tint(Theme.accent)
+                    .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
                     .submitLabel(.done)
                     .accessibilityLabel("地点")
                     .accessibilityIdentifier("dayLocationField")
             }
-            .cardRow()
         }
+    }
+
+    private var disclosure: some View {
+        Image(systemName: "chevron.right")
+            .font(Theme.symbol(12, weight: .medium))
+            .foregroundStyle(Theme.muted)
+            .accessibilityHidden(true)
     }
 
     private func row<Content: View>(label: String,
@@ -110,6 +107,7 @@ struct DayEditorForm: View {
             if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
             content()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .cardRow()
     }
 }

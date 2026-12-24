@@ -7,26 +7,27 @@ struct SharePostcard: View {
     var includeNote = false
     /// In a fixed-height (3:4) card, covers and spacing absorb the remaining height.
     var fillsHeight = false
-    /// The day's pastel and its text colour; plain values, since an image render has no store.
+    /// The day's stationery colours; plain values, since an image render has no store.
     var tint: Color = Theme.noteBlue
     var ink: Color = Theme.ink
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if template == .polaroid { flexibleCover(height: 230) }
-            VStack(alignment: .leading, spacing: 20) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if template == .polaroid { flexibleCover(height: 192) }
+            VStack(alignment: .leading, spacing: fillsHeight ? 12 : 16) {
+                HStack(spacing: 10) {
                     Text("时光")
-                        .font(Theme.sans(11, weight: .heavy))
+                        .font(Theme.serif(13))
                         .foregroundStyle(ink)
                         .fixedSize(horizontal: true, vertical: false)
-                    Spacer(minLength: 0)
+                    Rectangle().fill(ink.opacity(0.20)).frame(height: 1)
                     Text(CNDate.full(info.displayDate))
-                        .foregroundStyle(Theme.muted)
+                        .foregroundStyle(Theme.ink2)
                         .multilineTextAlignment(.trailing)
                         .fixedSize(horizontal: false, vertical: true)
+                        .layoutPriority(1)
                 }
-                .font(Theme.sans(11))
+                .font(Theme.sans(11, weight: .medium))
                 switch template {
                 case .polaroid:
                     title
@@ -35,18 +36,20 @@ struct SharePostcard: View {
                 case .note:
                     title
                     note
-                    flexibleCover(height: 150)
+                    flexibleCover(height: 134)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     countdown
                 case .minimal:
                     title
-                    if fillsHeight { Spacer(minLength: 28) }
-                    countdown.padding(.vertical, 28)
+                    if fillsHeight { Spacer(minLength: 0) }
+                    countdown.padding(.vertical, fillsHeight ? 8 : 28)
                     note
                     if fillsHeight { Spacer(minLength: 0) }
                 case .collage:
-                    HStack(alignment: .top, spacing: 18) {
+                    HStack(alignment: .center, spacing: 18) {
                         cover.frame(width: 108)
                             .frame(minHeight: fillsHeight ? 120 : 210, maxHeight: fillsHeight ? .infinity : 210)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         VStack(alignment: .leading, spacing: 16) {
                             title
                             countdown
@@ -60,20 +63,22 @@ struct SharePostcard: View {
             .layoutPriority(1)
         }
         .frame(maxWidth: .infinity, maxHeight: fillsHeight ? .infinity : nil, alignment: .topLeading)
-        .background(template == .polaroid ? tint : Theme.card)
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .background(Theme.card)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
-    /// A photo fills its frame; a preset is the flat illustration on the day's pastel.
+    /// The narrow collage column keeps a whole illustration. Wide covers use the journal landscape.
     @ViewBuilder
     private var cover: some View {
         if day.photoData != nil {
             PhotoTile(day: day, flat: true, cornerRadius: 0)
-        } else {
+        } else if template == .collage {
             FlatCover(style: day.photo)
-                .padding(16)
+                .padding(8)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(tint)
+        } else {
+            PostcardArtwork(style: day.photo, standalone: true).background(tint)
         }
     }
 
@@ -89,7 +94,7 @@ struct SharePostcard: View {
 
     private var title: some View {
         Text(verbatim: day.title)
-            .font(Theme.sans(24, weight: .heavy))
+            .font(Theme.serif(template == .collage ? 21 : 24, weight: .bold))
             .foregroundStyle(Theme.ink)
             .lineLimit(fillsHeight ? 3 : nil)
             .fixedSize(horizontal: false, vertical: !fillsHeight)
@@ -103,15 +108,15 @@ struct SharePostcard: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
         return layout {
             Text(info.isToday ? String(localized: "今天", bundle: AppLocalization.bundle, locale: AppLocalization.locale) : info.days.formatted(.number.locale(AppLocalization.locale)))
-                .font(info.isToday ? Theme.number(34) : Theme.number(template == .minimal ? 112 : 66))
+                .font(Theme.serif(info.isToday ? 34 : template == .minimal ? 104 : 58, weight: .medium))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
-                .minimumScaleFactor(0.4)
+                .minimumScaleFactor(0.35)
             if !info.isToday {
                 Text(info.countdownUnit)
-                    .font(Theme.sans(12))
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .font(Theme.sans(13, weight: .medium))
+                    .foregroundStyle(Theme.ink2)
+                    .fixedSize()
             }
         }
         .accessibilityElement(children: .ignore)
@@ -123,8 +128,8 @@ struct SharePostcard: View {
     private var note: some View {
         if includeNote && !day.note.isEmpty {
             Text(verbatim: day.note)
-                .font(Theme.sans(14))
-                .lineSpacing(6)
+                .font(Theme.serif(15, weight: .regular, relativeTo: .body))
+                .lineSpacing(5)
                 .foregroundStyle(Theme.ink2)
                 .lineLimit(fillsHeight ? 4 : nil)
                 .fixedSize(horizontal: false, vertical: !fillsHeight)

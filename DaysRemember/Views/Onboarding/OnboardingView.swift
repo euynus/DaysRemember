@@ -2,6 +2,7 @@ import SwiftUI
 
 struct OnboardingView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.currentDay) private var today
     /// Ends with the sync choice, which starts iCloud sync before the tabs ask whether it is downloading.
     var onFinish: (SyncChoice) -> Void = { _ in }
     @State private var choosingSync = false
@@ -16,56 +17,48 @@ struct OnboardingView: View {
 
     private var welcome: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                Text("时光")
-                    .font(Theme.sans(17, weight: .heavy))
-                    .foregroundStyle(Theme.ink2)
-                if !dynamicTypeSize.isAccessibilitySize { collage }
-                VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 30) {
+                HStack(spacing: 12) {
+                    Label("时光", systemImage: "sun.horizon")
+                        .font(Theme.serif(21, weight: .bold))
+                        .foregroundStyle(Theme.accent)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    if dynamicTypeSize <= .large {
+                        Text(CNDate.full(today))
+                            .font(Theme.sans(13, weight: .medium))
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+                if !dynamicTypeSize.isAccessibilitySize {
+                    PostcardArtwork(style: .systemDefault, standalone: true)
+                        .aspectRatio(1.24, contentMode: .fit)
+                        .clipShape(.rect(cornerRadius: 20))
+                }
+                VStack(alignment: .leading, spacing: 12) {
                     Text("值得记住的每一天")
-                        .font(Theme.sans(30, weight: .heavy, relativeTo: .largeTitle))
+                        .font(Theme.serif(32, weight: .bold, relativeTo: .largeTitle))
                         .foregroundStyle(Theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
                     Text("未来的满怀期待，走过的温柔回望。")
-                        .font(Theme.sans(17))
+                        .font(Theme.sans(16))
+                        .lineSpacing(4)
                         .foregroundStyle(Theme.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .frame(maxWidth: 520, alignment: .leading)
             .padding(.horizontal, 20)
-            .padding(.top, 16)
-            .padding(.bottom, 24)
+            .padding(.vertical, 28)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .safeAreaInset(edge: .bottom) {
             PillButton(title: String(localized: "开始记录", bundle: AppLocalization.bundle, locale: AppLocalization.locale), trailingSystemName: "arrow.right", fill: true, height: 56) { choosingSync = true }
+                .frame(maxWidth: 520)
                 .padding(20)
                 .background(Theme.bg)
         }
         .background(Theme.bg)
-    }
-
-    /// Pastel tiles of the cover illustrations, one per category colour.
-    private var collage: some View {
-        Grid(horizontalSpacing: 10, verticalSpacing: 10) {
-            GridRow {
-                tile(.birthday, tint: Theme.notePink)
-                    .frame(height: 226)
-                VStack(spacing: 10) {
-                    tile(.voyage, tint: Theme.noteBlue).frame(height: 108)
-                    tile(.home, tint: Theme.noteYellow).frame(height: 108)
-                }
-            }
-            GridRow {
-                tile(.homecoming, tint: Theme.notePeach).frame(height: 120)
-                tile(.study, tint: Theme.noteGreen).frame(height: 120)
-            }
-        }
-        .accessibilityHidden(true)
-    }
-
-    private func tile(_ style: PhotoStyle, tint: Color) -> some View {
-        FlatCover(style: style)
-            .padding(14)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(tint, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 }

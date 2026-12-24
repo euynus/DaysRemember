@@ -12,7 +12,7 @@ struct PillButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 7) {
-                Text(title).font(Theme.sans(15, weight: .heavy))
+                Text(title).font(Theme.sans(15, weight: .semibold))
                 if let t = trailingSystemName {
                     Image(systemName: t).font(Theme.symbol(16, weight: .bold))
                 }
@@ -32,6 +32,6 @@ struct PillButton: View {
         switch style { case .dark: return .white; case .white, .ghost: return Theme.ink }
     }
     private var background: Color {
-        switch style { case .dark: return Theme.accent; case .white: return .white; case .ghost: return Theme.bg2 }
+        switch style { case .dark: return Theme.ink; case .white: return .white; case .ghost: return Theme.bg2 }
     }
 }

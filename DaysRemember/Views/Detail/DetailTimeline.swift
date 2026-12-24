@@ -21,7 +21,7 @@ struct DetailTimeline: View {
         if !nodes.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Text(title)
-                    .font(Theme.sans(15, weight: .heavy))
+                    .font(Theme.serif(19, relativeTo: .headline))
                     .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
                 if let progress {
@@ -41,7 +41,7 @@ struct DetailTimeline: View {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(node.title)
-                                    .font(Theme.sans(15, weight: .heavy))
+                                    .font(Theme.sans(15, weight: .semibold))
                                     .foregroundStyle(Theme.ink)
                                 Text(String(localized: "\(CNDate.full(node.date)) \(CNDate.weekday(node.date))", bundle: AppLocalization.bundle, locale: AppLocalization.locale))
                                     .font(Theme.sans(12))
@@ -49,11 +49,8 @@ struct DetailTimeline: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             Text(node.relative)
-                                .font(Theme.sans(13, weight: .heavy))
-                                .foregroundStyle(Theme.ink)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 4)
-                                .background(Theme.bg, in: Capsule())
+                                .font(Theme.sans(14, weight: .semibold))
+                                .foregroundStyle(ink)
                         }
                         .padding(.vertical, 10)
                         .overlay(alignment: .top) { RowDivider() }
@@ -62,7 +59,7 @@ struct DetailTimeline: View {
                 }
             }
             .padding(16)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .background(Theme.card, in: .rect(cornerRadius: 18))
         }
     }
 

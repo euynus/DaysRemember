@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The month and year, which return to this month when tapped, and the month arrows.
+/// Tap either the month title or 今天 to jump back to the current month.
 struct CalendarMonthHeader: View {
     let monthDate: Date
     let isShowingCurrentMonth: Bool
@@ -8,46 +8,56 @@ struct CalendarMonthHeader: View {
     var onShowCurrentMonth: () -> Void = {}
 
     var body: some View {
-        HStack(alignment: .bottom) {
-            // Tapping the title jumps back to the current month (preserves the old
-            // "今天" jump without a separate control).
+        HStack(spacing: 2) {
             Button(action: onShowCurrentMonth) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(CNDate.year(monthDate))
-                        .font(Theme.sans(13, weight: .bold))
-                        .foregroundStyle(Theme.muted)
-                    Text(CNDate.month(monthDate))
-                        .font(Theme.sans(30, weight: .heavy, relativeTo: .largeTitle))
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: AppLocalization.isEnglish ? 7 : 0) {
+                        if AppLocalization.isEnglish { month }
+                        year
+                        if !AppLocalization.isEnglish { month }
+                    }
+                    VStack(alignment: .leading, spacing: 1) {
+                        year.font(Theme.sans(13, weight: .medium)).foregroundStyle(Theme.muted)
+                        month.lineLimit(1).minimumScaleFactor(0.6)
+                    }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .font(Theme.sans(26, weight: .bold, relativeTo: .largeTitle))
+                .foregroundStyle(Theme.ink)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(String(localized: "\(CNDate.year(monthDate)) \(CNDate.month(monthDate))，回到本月", bundle: AppLocalization.bundle, locale: AppLocalization.locale))
-            Spacer(minLength: 8)
-            HStack(spacing: 8) {
-                FAB(systemName: "chevron.left", size: 40, iconSize: 15) { onShowMonth(-1) }
-                    .accessibilityLabel("上个月")
-                if !isShowingCurrentMonth {
-                    Button(action: onShowCurrentMonth) {
-                        Text("今天")
-                            .font(Theme.sans(14, weight: .heavy))
-                            .foregroundStyle(Color.white)
-                            .padding(.horizontal, 16)
-                            .frame(minHeight: 40)
-                            .background(Theme.ink, in: Capsule())
-                            .frame(minHeight: 44)
-                    }
-                    .buttonStyle(PressScale(scale: 0.94))
-                    .accessibilityIdentifier("calendar.today")
+            arrow("chevron.left", label: "上个月", offset: -1)
+            if !isShowingCurrentMonth {
+                Button(action: onShowCurrentMonth) {
+                    Text("今天")
+                        .font(Theme.sans(14, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(.rect)
                 }
-                FAB(systemName: "chevron.right", size: 40, iconSize: 15) { onShowMonth(1) }
-                    .accessibilityLabel("下个月")
+                .buttonStyle(PressScale())
+                .accessibilityIdentifier("calendar.today")
             }
-            .fixedSize(horizontal: true, vertical: false)
+            arrow("chevron.right", label: "下个月", offset: 1)
         }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.bottom, 10)
+    }
+
+    private var year: Text { Text(CNDate.year(monthDate)) }
+    private var month: Text { Text(CNDate.month(monthDate)) }
+
+    private func arrow(_ symbol: String, label: LocalizedStringKey, offset: Int) -> some View {
+        Button { onShowMonth(offset) } label: {
+            Image(systemName: symbol)
+                .font(Theme.symbol(16, weight: .medium))
+                .foregroundStyle(Theme.ink)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(PressScale())
+        .accessibilityLabel(Text(label))
     }
 }

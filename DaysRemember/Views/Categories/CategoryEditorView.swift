@@ -18,7 +18,7 @@ struct CategoryEditorView: View {
     /// The category as the editor opened it; nil for a new one.
     private var category: CategoryDefinition? { draft.original }
 
-    /// The illustration the category's tile shows: its first day's, or the default.
+    /// The illustration the category previews: its first day's, or the default.
     private var cover: PhotoStyle {
         let days = category.map { category in store.days.filter { $0.categoryID == category.id } } ?? []
         return CategoryTile.cover(categoryID: category?.id ?? "", coverDay: store.sortedDays(days, today: today).first)
@@ -75,7 +75,7 @@ struct CategoryEditorView: View {
                 CategoryColorPicker(colorToken: $draft.colorToken)
                 if canDelete { deleteButton }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 20)
             .padding(.top, 8)
             .padding(.bottom, 40)
         }
@@ -120,7 +120,12 @@ struct CategoryEditorView: View {
                 .padding(.horizontal, 16)
                 .frame(minHeight: 52)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Theme.hairline)
+                        .allowsHitTesting(false)
+                }
                 .accessibilityLabel("分类名称")
                 .accessibilityIdentifier("categoryNameField")
         }

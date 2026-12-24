@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// The category on its colour, as its tile in 我的 shows it: the illustration in the corner, then its
-/// icon and name and the colour's name.
+/// The selected icon and colour, paired with the category's usual cover.
 struct CategoryEditorPreview: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let name: String
@@ -11,31 +10,25 @@ struct CategoryEditorPreview: View {
 
     var body: some View {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        VStack(alignment: .leading, spacing: 2) {
-            // Above the name rather than beside it, so a long name never runs under it.
-            if !dynamicTypeSize.isAccessibilitySize {
-                FlatCover(style: cover)
-                    .frame(width: 76, height: 76)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.bottom, 4)
-            }
-            Label {
-                Text(trimmed.isEmpty ? String(localized: "分类名称", bundle: AppLocalization.bundle, locale: AppLocalization.locale) : trimmed)
-                    .foregroundStyle(trimmed.isEmpty ? Theme.onPastel : Theme.ink)
-            } icon: {
-                Image(systemName: CategoryDefinition.symbolName(for: icon))
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 10) {
+                Label(colorToken.label, systemImage: CategoryDefinition.symbolName(for: icon))
+                    .font(Theme.sans(13, weight: .medium))
                     .foregroundStyle(colorToken.color)
+                Text(trimmed.isEmpty ? String(localized: "分类名称", bundle: AppLocalization.bundle, locale: AppLocalization.locale) : trimmed)
+                    .font(Theme.serif(21))
+                    .foregroundStyle(trimmed.isEmpty ? Theme.onPastel : Theme.ink)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
             }
-            .font(Theme.sans(20, weight: .heavy, relativeTo: .title3))
-            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
-            .multilineTextAlignment(.leading)
-            Text(colorToken.label)
-                .font(Theme.sans(12, weight: .bold))
-                .foregroundStyle(colorToken.color)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !dynamicTypeSize.isAccessibilitySize {
+                FlatCover(style: cover).frame(width: 72, height: 72)
+            }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(colorToken.soft, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .padding(18)
+        .background(colorToken.soft, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }

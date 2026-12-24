@@ -22,7 +22,6 @@ struct CategoryColorPicker: View {
                                 Circle().strokeBorder(token.color, lineWidth: selected ? 2 : 0)
                                     .padding(-3)
                             }
-                            .shadow(color: Color(hex: 0x15171C).opacity(0.12), radius: 3, x: 0, y: 2)
                     }
                     .buttonStyle(PressScale(scale: 0.9))
                     .accessibilityLabel("颜色 \(token.label)")

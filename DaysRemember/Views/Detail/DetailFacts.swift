@@ -1,38 +1,44 @@
 import SwiftUI
 
-/// Date, lunar date, repeat and reminder tiles.
+/// A compact, ruled list of the day's facts.
 struct DetailFacts: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let day: Day
     let info: DayInfo
+    let category: CategoryDefinition
 
     var body: some View {
-        let columns = dynamicTypeSize.isAccessibilitySize
-            ? [GridItem(.flexible())]
-            : [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
-        return LazyVGrid(columns: columns, spacing: 8) {
-            fact(String(localized: "日期", bundle: AppLocalization.bundle, locale: AppLocalization.locale),
-                 String(localized: "\(CNDate.short(info.displayDate)) \(CNDate.weekday(info.displayDate))", bundle: AppLocalization.bundle, locale: AppLocalization.locale))
+        VStack(spacing: 0) {
+            fact(String(localized: "record.category", defaultValue: "分类", bundle: AppLocalization.bundle, locale: AppLocalization.locale),
+                 category.displayName)
+            RowDivider()
             fact(String(localized: "农历", bundle: AppLocalization.bundle, locale: AppLocalization.locale), Lunar.fmt(info.displayDate))
+            RowDivider()
             fact(String(localized: "重复", bundle: AppLocalization.bundle, locale: AppLocalization.locale), repeatText(day))
+            RowDivider()
             fact(String(localized: "提醒", bundle: AppLocalization.bundle, locale: AppLocalization.locale), reminderText(day))
         }
+        .padding(.horizontal, 4)
     }
 
     private func fact(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        return layout {
             Text(label)
-                .font(Theme.sans(12))
+                .font(Theme.sans(14))
                 .foregroundStyle(Theme.muted)
+                .layoutPriority(1)
+            if !stacked { Spacer(minLength: 0) }
             Text(value)
-                .font(Theme.sans(15, weight: .heavy))
+                .font(Theme.sans(15, weight: .medium))
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(stacked ? .leading : .trailing)
         }
-        .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 

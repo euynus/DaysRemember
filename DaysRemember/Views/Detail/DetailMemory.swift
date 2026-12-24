@@ -10,27 +10,25 @@ struct DetailMemory: View {
         let location = day.location.trimmingCharacters(in: .whitespacesAndNewlines)
         if note.isEmpty && location.isEmpty {
             Button { onWrite() } label: {
-                Label("写下关于这一天的记忆", systemImage: "plus")
-                    .font(Theme.sans(15, weight: .heavy))
-                    .foregroundStyle(Theme.ink2)
-                    .frame(maxWidth: .infinity, minHeight: 60)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .strokeBorder(Theme.hairlineStrong, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-                    }
-                    .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                Label("写下关于这一天的记忆", systemImage: "square.and.pencil")
+                    .font(Theme.sans(15, weight: .medium))
+                    .foregroundStyle(Theme.accent)
+                    .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+                    .padding(.horizontal, 4)
+                    .contentShape(.rect)
             }
             .buttonStyle(PressableTileStyle())
             .accessibilityIdentifier("detail.writeMemory")
         } else {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 10) {
                 Text("记忆")
-                    .font(Theme.sans(12, weight: .heavy))
-                    .foregroundStyle(Theme.memoryInk)
+                    .font(Theme.sans(13, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityAddTraits(.isHeader)
                 if !note.isEmpty {
                     Text(verbatim: note)
-                        .font(Theme.sans(18, weight: .bold))
-                        .lineSpacing(5)
+                        .font(Theme.serif(18, weight: .regular, relativeTo: .body))
+                        .lineSpacing(7)
                         .foregroundStyle(Theme.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
@@ -38,12 +36,14 @@ struct DetailMemory: View {
                 if !location.isEmpty {
                     Label(location, systemImage: "mappin.and.ellipse")
                         .font(Theme.sans(13))
-                        .foregroundStyle(Theme.memoryInk)
+                        .foregroundStyle(Theme.ink2)
                 }
             }
-            .padding(18)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.memory, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(alignment: .top) { RowDivider() }
+            .overlay(alignment: .bottom) { RowDivider() }
         }
     }
 }

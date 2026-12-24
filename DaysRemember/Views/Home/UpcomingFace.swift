@@ -27,10 +27,12 @@ struct UpcomingFace: View {
                 RecentOccurrenceBanner(day: recent.day, occurrence: recent.occurrence, onOpen: onOpen)
                     .dayContextMenu(day: recent.day)
             }
-            let rest = Array(days.dropFirst())
+            let activePage = dynamicTypeSize.isAccessibilitySize ? nil : heroPage
+            let featured = heroes.first { $0.id == activePage } ?? heroes.first
+            let rest = days.filter { $0.id != featured?.id }
             if !rest.isEmpty {
                 FeedSectionTitle(title: String(localized: "接下来", bundle: AppLocalization.bundle, locale: AppLocalization.locale), count: rest.count)
-                DayGrid(days: rest, onOpen: onOpen)
+                DayList(days: rest, onOpen: onOpen)
             }
         }
     }

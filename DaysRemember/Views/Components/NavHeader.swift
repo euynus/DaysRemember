@@ -10,22 +10,13 @@ struct NavHeader: View {
     var body: some View {
         let inSheet = onClose != nil
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                if !inSheet {
-                    // The other tabs put a line above their titles (the lunar date, the year); an
-                    // empty one keeps this title level with theirs.
-                    Text(verbatim: " ")
-                        .font(Theme.sans(13, weight: .bold))
-                        .accessibilityHidden(true)
-                }
-                Text(title)
-                    .font(inSheet ? Theme.sans(19, weight: .medium, relativeTo: .headline)
-                                  : Theme.sans(30, weight: .heavy, relativeTo: .largeTitle))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(inSheet ? 2 : 1)
-                    .minimumScaleFactor(0.5)
-                    .accessibilityAddTraits(.isHeader)
-            }
+            Text(title)
+                .font(inSheet ? Theme.sans(19, weight: .medium, relativeTo: .headline)
+                              : Theme.sans(26, weight: .bold, relativeTo: .largeTitle))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(inSheet ? 2 : 1)
+                .minimumScaleFactor(0.5)
+                .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
             if let onClose {
                 FAB(systemName: "xmark", size: 42, iconSize: 16, action: onClose)
@@ -33,6 +24,7 @@ struct NavHeader: View {
                     .accessibilityIdentifier("sheet.close")
             }
         }
+        .frame(minHeight: 44)
         // A tab's title lines up with the other tabs' headers; a sheet's with its controls.
         .padding(.horizontal, inSheet ? 24 : 20)
         .padding(.top, inSheet ? 16 : 12)

@@ -13,7 +13,7 @@ struct FAB: View {
                 .font(.system(size: iconSize, weight: .regular))
                 .foregroundStyle(dark ? Color.white : Theme.ink)
                 .frame(width: size, height: size)
-                .background(dark ? Theme.accent : Color.white, in: .circle)
+                .background(dark ? Theme.ink : Color.white, in: .circle)
                 .overlay { Circle().strokeBorder(dark ? .clear : Theme.hairline, lineWidth: 1) }
                 // Keep the tappable area at the 44pt HIG minimum even when the visible
                 // circle is smaller (e.g. the 38/42pt calendar & header FABs).

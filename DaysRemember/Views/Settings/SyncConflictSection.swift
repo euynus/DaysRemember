@@ -17,7 +17,7 @@ struct SyncConflictSection: View {
                     .accessibilityHidden(false)
                     .accessibilityLabel("\(day.title)的本机封面")
                 Text(day.title)
-                    .font(.headline)
+                    .font(Theme.serif(18))
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
@@ -30,7 +30,7 @@ struct SyncConflictSection: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("笔记").foregroundStyle(.secondary)
+                    Text("笔记").foregroundStyle(Theme.muted)
                     Text(day.note.isEmpty ? String(localized: "无", bundle: AppLocalization.bundle, locale: AppLocalization.locale) : day.note)
                         .foregroundStyle(Theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
@@ -39,7 +39,7 @@ struct SyncConflictSection: View {
             case .category(let category):
                 Label {
                     Text(category.displayName)
-                        .font(.headline)
+                        .font(Theme.serif(18))
                         .foregroundStyle(Theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
@@ -93,6 +93,8 @@ struct SyncConflictSection: View {
             .disabled(store.loadError != nil)
         } header: {
             Text("\(recordKind) · 本机保留版本")
+                .font(Theme.sans(13, weight: .semibold))
+                .foregroundStyle(Theme.ink2)
         }
         .listRowBackground(Theme.card)
         .alert("操作失败", isPresented: $showError) {

@@ -6,7 +6,7 @@ struct CardList<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) { content }
             .background(Theme.card)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
 

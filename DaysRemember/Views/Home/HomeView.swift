@@ -4,6 +4,7 @@ struct HomeView: View {
     @Environment(DayStore.self) var store
     @Environment(\.currentDay) private var today
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(HomeLayout.preferenceKey) private var layout: HomeLayout = .postcard
     @State private var face: HomeFace = HomeFace.launchArgument ?? .upcoming
     /// Set once the feed has opened on the face its days call for; until then a change of face
     /// isn't the user's, so it makes no haptic.
@@ -13,7 +14,7 @@ struct HomeView: View {
     @State private var isSearching = false
     @State private var searchText = ""
     @FocusState private var searchFocused: Bool
-    @ScaledMetric(relativeTo: .title2) private var heroHeight: CGFloat = 214
+    @ScaledMetric(relativeTo: .title2) private var heroHeight: CGFloat = 204
     var onOpen: (Day) -> Void = { _ in }
     var onAdd: () -> Void = {}
 
@@ -23,6 +24,8 @@ struct HomeView: View {
 
     var body: some View {
         let query = self.query
+        let sorted = query.isEmpty ? store.sortedDays(store.days, today: today) : []
+        let (upcoming, past) = Self.split(sorted, today: today)
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -31,21 +34,17 @@ struct HomeView: View {
                     } else if !query.isEmpty {
                         searchResults(query)
                     } else {
-                        let sorted = store.sortedDays(store.days, today: today)
-                        let (upcoming, past) = Self.split(sorted, today: today)
-                        HomeFacePicker(face: $face, upcoming: upcoming.count, past: past.count)
-                            .onAppear {
-                                guard !openedFace else { return }
-                                face = HomeFace.opening(upcoming: upcoming, past: past)
-                                Task { @MainActor in openedFace = true }
-                            }
-                        switch face {
-                        case .upcoming: UpcomingFace(days: upcoming, heroPage: $heroPage, heroHeight: heroHeight, onOpen: onOpen)
-                        case .past: PastFace(days: past, heroHeight: heroHeight, onOpen: onOpen)
+                        let days = face == .upcoming ? upcoming : past
+                        if layout == .monthly && !days.isEmpty {
+                            DayList(days: days, monthly: true, onOpen: onOpen)
+                        } else if face == .upcoming {
+                            UpcomingFace(days: upcoming, heroPage: $heroPage, heroHeight: heroHeight, onOpen: onOpen)
+                        } else {
+                            PastFace(days: past, heroHeight: heroHeight, onOpen: onOpen)
                         }
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 20)
                 .padding(.top, 4)
                 .padding(.bottom, 24)
                 .id("home.feed.top")
@@ -58,6 +57,17 @@ struct HomeView: View {
                 VStack(spacing: 0) {
                     header
                     if isSearching { searchField }
+                    if !sorted.isEmpty {
+                        HomeFacePicker(face: $face, layout: $layout, upcoming: upcoming.count, past: past.count)
+                            .padding(.horizontal, 20)
+                            .padding(.top, 4)
+                            .padding(.bottom, 8)
+                            .onAppear {
+                                guard !openedFace else { return }
+                                face = HomeFace.opening(upcoming: upcoming, past: past)
+                                Task { @MainActor in openedFace = true }
+                            }
+                    }
                 }
             }
             .onChange(of: face) {
@@ -66,6 +76,7 @@ struct HomeView: View {
                     proxy.scrollTo("home.feed.top", anchor: .top)
                 }
             }
+            .onChange(of: layout) { proxy.scrollTo("home.feed.top", anchor: .top) }
             .onChange(of: searchText) { proxy.scrollTo("home.feed.top", anchor: .top) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -76,41 +87,49 @@ struct HomeView: View {
     // MARK: Header
 
     private var header: some View {
-        HStack(alignment: .bottom, spacing: 8) {
+        HStack(spacing: 2) {
             VStack(alignment: .leading, spacing: 2) {
-                MetaRow(metaItems)
                 Text(String(localized: "\(CNDate.short(today)) \(CNDate.weekday(today))", bundle: AppLocalization.bundle, locale: AppLocalization.locale))
-                    .font(Theme.sans(30, weight: .heavy, relativeTo: .largeTitle))
+                    .font(Theme.sans(17, weight: .semibold, relativeTo: .headline))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .accessibilityAddTraits(.isHeader)
+                MetaRow(metaItems)
             }
             Spacer(minLength: 8)
-            FAB(systemName: isSearching ? "xmark" : "magnifyingglass", size: 44) {
+            Button {
                 withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
                     isSearching.toggle()
                     if !isSearching { searchText = ""; searchFocused = false }
                 }
+            } label: {
+                Image(systemName: isSearching ? "xmark" : "magnifyingglass")
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(Theme.ink)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
             }
+            .buttonStyle(PressScale())
             .accessibilityLabel(isSearching
                 ? String(localized: "关闭搜索", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
                 : String(localized: "搜索日子", bundle: AppLocalization.bundle, locale: AppLocalization.locale))
             .accessibilityIdentifier("home.search")
-            FAB(systemName: "plus", size: 44, dark: true, action: onAdd)
+            FAB(systemName: "plus", size: 36, dark: true, action: onAdd)
                 .accessibilityLabel("添加日子")
                 .accessibilityIdentifier("home.addDay")
         }
         .padding(.horizontal, 20)
         .padding(.top, 12)
-        .padding(.bottom, 10)
+        .padding(.bottom, 6)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
-    /// Lunar day and solar term above the date.
+    /// Lunar day and solar term below the date.
     private var metaItems: [MetaItem] {
-        var items: [MetaItem] = [MetaItem(text: Lunar.fmt(today), color: Theme.muted, bold: true)]
+        var items: [MetaItem] = [MetaItem(text: Lunar.fmt(today), color: Theme.muted)]
         if let term = SolarTerms.name(for: today) {
-            items.append(MetaItem(text: term, color: Theme.solarTerm, bold: true))
+            items.append(MetaItem(text: term, color: Theme.accent, bold: true))
         }
         return items
     }
@@ -180,7 +199,7 @@ struct HomeView: View {
             }
             Button("记录第一个日子", systemImage: "plus", action: onAdd)
                 .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
+                .tint(Theme.ink)
         }
         .padding(.top, 56)
         .frame(maxWidth: .infinity)
@@ -194,7 +213,7 @@ struct HomeView: View {
                            symbol: "magnifyingglass",
                            detail: String(localized: "换个关键词试试。", bundle: AppLocalization.bundle, locale: AppLocalization.locale))
         } else {
-            DayGrid(days: matched, onOpen: onOpen)
+            DayList(days: matched, onOpen: onOpen)
         }
     }
 }

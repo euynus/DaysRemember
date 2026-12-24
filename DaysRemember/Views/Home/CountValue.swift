@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The rounded count and its unit, or 今天.
+/// The postcard count and its unit, or 今天.
 struct CountValue: View {
     let info: DayInfo
     let size: CGFloat
@@ -9,13 +9,12 @@ struct CountValue: View {
         HStack(alignment: .firstTextBaseline, spacing: 3) {
             if info.isToday {
                 Text("今天")
-                    .numberFont(size * 0.62)
+                    .font(Theme.serif(size * 0.62))
             } else {
                 Text(info.days, format: .number)
-                    .numberFont(size)
-                    .monospacedDigit()
+                    .font(Theme.serif(size, weight: .medium))
                 Text(String(localized: "countdown.days", defaultValue: "\(info.days)天", bundle: AppLocalization.bundle, locale: AppLocalization.locale))
-                    .font(Theme.sans(14, weight: .bold))
+                    .font(Theme.sans(14, weight: .medium))
             }
         }
         .foregroundStyle(Theme.ink)

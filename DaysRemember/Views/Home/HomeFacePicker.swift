@@ -1,45 +1,60 @@
 import SwiftUI
 
-/// The 将至 / 已过 switch, with each face's count.
+enum HomeLayout: String {
+    static let preferenceKey = "home.layout.v1"
+    case postcard, monthly
+}
+
 struct HomeFacePicker: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var face: HomeFace
+    @Binding var layout: HomeLayout
     let upcoming: Int
     let past: Int
 
     var body: some View {
-        HStack(spacing: 4) {
-            faceButton(.upcoming, title: String(localized: "将至 · \(upcoming)", bundle: AppLocalization.bundle, locale: AppLocalization.locale),
-                       identifier: "home.face.upcoming")
-            faceButton(.past, title: String(localized: "已过 · \(past)", bundle: AppLocalization.bundle, locale: AppLocalization.locale),
-                       identifier: "home.face.past")
+        HStack(spacing: 18) {
+            faceButton(.upcoming, title: "home.face.upcoming", count: upcoming, spoken: "将至 · \(upcoming)")
+            faceButton(.past, title: "home.face.past", count: past, spoken: "已过 · \(past)")
+            Spacer(minLength: 0)
+            Button {
+                layout = layout == .postcard ? .monthly : .postcard
+            } label: {
+                Image(systemName: layout == .postcard ? "list.bullet" : "photo.on.rectangle")
+                    .font(.system(size: 19, weight: .medium))
+                    .foregroundStyle(Theme.ink2)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(PressScale())
+            .accessibilityLabel(layout == .postcard ? Text("切换到按月清单") : Text("切换到纪念明信片"))
+            .accessibilityIdentifier("home.layout")
         }
-        .padding(3)
-        .background(Theme.bg2, in: Capsule())
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
-    private func faceButton(_ value: HomeFace, title: String, identifier: String) -> some View {
+    private func faceButton(_ value: HomeFace, title: LocalizedStringKey, count: Int, spoken: LocalizedStringKey) -> some View {
         let selected = face == value
         return Button {
             withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { face = value }
         } label: {
-            Text(title)
-                .font(Theme.sans(14, weight: selected ? .heavy : .medium))
-                .foregroundStyle(selected ? Theme.ink : Theme.ink2)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .padding(.horizontal, 10)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background {
-                    if selected {
-                        Capsule().fill(Theme.card)
-                            .shadow(color: Theme.ink.opacity(0.08), radius: 3, y: 1)
-                    }
-                }
-                .contentShape(Capsule())
+            HStack(alignment: .top, spacing: 4) {
+                Text(title)
+                    .font(Theme.sans(selected ? 26 : 18, weight: selected ? .bold : .medium, relativeTo: .title2))
+                    .foregroundStyle(selected ? Theme.ink : Theme.muted)
+                Text(count, format: .number)
+                    .font(Theme.sans(12, weight: .medium))
+                    .foregroundStyle(selected ? Theme.accent : Theme.muted)
+                    .padding(.top, 2)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.65)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(spoken))
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier(identifier)
+        .accessibilityIdentifier("home.face.\(value.rawValue)")
     }
 }

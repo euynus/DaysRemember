@@ -68,7 +68,9 @@ struct DataManagementView: View {
                 }
             }
             cloudSection
+                .listRowBackground(Theme.card)
             backupSection
+                .listRowBackground(Theme.card)
             Section {
                 NavigationLink {
                     RecentlyDeletedView()
@@ -126,6 +128,9 @@ struct DataManagementView: View {
             if case .deletingCloudData = session.activity { ProgressView("正在删除 iCloud 中的数据") }
         } header: {
             Text("iCloud")
+                .font(Theme.sans(15, weight: .semibold))
+                .foregroundStyle(Theme.ink)
+                .textCase(nil)
         } footer: {
             Text(syncsWithICloud
                  ? "日子、分类、笔记、地点、照片和提醒设置同步到你自己 iCloud 账户的私有空间，开发者无法访问。"
@@ -303,6 +308,9 @@ struct DataManagementView: View {
             }
         } header: {
             Text("备份与恢复")
+                .font(Theme.sans(15, weight: .semibold))
+                .foregroundStyle(Theme.ink)
+                .textCase(nil)
         } footer: {
             Text("备份包含全部日子、照片、分类，以及「最近删除」与「同步保留版本」。文件未加密，请妥善保管。恢复备份不会改变系统通知权限。「上一次本机副本」会一直保留，直到被下一次恢复或同步更新替换，或由你手动清除。")
         }

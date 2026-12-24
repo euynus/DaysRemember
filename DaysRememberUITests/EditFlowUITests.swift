@@ -23,6 +23,30 @@ final class EditFlowUITests: XCTestCase {
         return app
     }
 
+    func testMonthlyHomeOpensDaysAndRemembersLayoutAcrossLaunches() {
+        let app = launchApp()
+        let toggle = app.buttons["home.layout"]
+        XCTAssertTrue(app.buttons["upcomingDay.wedding"].waitForExistence(timeout: 5))
+        toggle.tap()
+        XCTAssertTrue(app.buttons["dayRow.wedding"].waitForExistence(timeout: 5))
+        app.buttons["dayRow.birthday"].tap()
+        XCTAssertTrue(app.buttons["更多操作"].waitForExistence(timeout: 5))
+        app.buttons["返回"].tap()
+        app.buttons["home.face.past"].tap()
+        XCTAssertTrue(app.buttons["dayRow.baby"].waitForExistence(timeout: 5))
+        app.buttons["home.search"].tap()
+        app.textFields["home.searchField"].typeText("北海道")
+        XCTAssertTrue(app.buttons["dayRow.japan"].waitForExistence(timeout: 5))
+        app.buttons["home.search"].tap()
+        XCTAssertTrue(app.buttons["dayRow.baby"].waitForExistence(timeout: 5))
+        app.terminate()
+        app.launchArguments = ["--tab", "home"]
+        app.launch()
+        XCTAssertTrue(app.buttons["dayRow.wedding"].waitForExistence(timeout: 5))
+        toggle.tap()
+        XCTAssertTrue(app.buttons["upcomingDay.wedding"].waitForExistence(timeout: 5))
+    }
+
     func testAutomatedLaunchDisablesCloudDeletion() {
         let app = launchApp()
         openSettingsRow("settings.data", in: app)

@@ -19,8 +19,9 @@ struct DayEditorQuickTemplates: View {
                         } label: {
                             VStack(spacing: 7) {
                                 MiniPolaroid(selected: selected, tint: tint) {
-                                    FlatCover(style: preset)
+                                    PostcardArtwork(style: preset, standalone: true)
                                         .frame(width: 64, height: 64)
+                                        .clipShape(.rect(cornerRadius: 10))
                                 }
                                 Text(preset.displayName)
                                     .font(Theme.sans(12, weight: .medium, relativeTo: .caption))

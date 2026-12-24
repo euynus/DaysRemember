@@ -23,12 +23,11 @@ struct DayEditorPreview: View {
             } else {
                 PhotoTile(style: photo, imageData: photoData,
                           focusX: coverFocusX, focusY: coverFocusY,
-                          flat: true, cornerRadius: 26)
+                          flat: true, cornerRadius: 18)
                     .frame(height: 200)
             }
         }
-            .frame(minHeight: photoData == nil ? 150 : 200)
-            .background(tint, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .clipShape(.rect(cornerRadius: 18))
             // Lists and square widgets crop a photo narrower than this preview does, so a sideways
             // drag can change only them; the inset shows that crop.
             .overlay(alignment: .bottomTrailing) {
@@ -52,30 +51,40 @@ struct DayEditorPreview: View {
                         lunar: !solar, category: .life, photo: photo)
         let info = DayInfo.compute(draft, today: today)
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name.isEmpty ? String(localized: "给这一天起个名字", bundle: AppLocalization.bundle, locale: AppLocalization.locale) : name)
-                    .font(Theme.sans(18, weight: .heavy))
-                    .foregroundStyle(name.isEmpty ? Theme.onPastel : Theme.ink)
+        let previewDate = recurring ? String(localized: "\(CNDate.short(info.displayDate)) · 每年", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
+                                    : CNDate.full(info.displayDate)
+        let spokenTitle = name.isEmpty ? String(localized: "给这一天起个名字", bundle: AppLocalization.bundle, locale: AppLocalization.locale) : name
+        return VStack(alignment: .leading, spacing: 5) {
+            if !name.isEmpty {
+                Text(verbatim: name)
+                    .font(Theme.serif(20, weight: .bold))
+                    .foregroundStyle(Theme.ink)
                     .lineLimit(2)
-                Text(recurring ? String(localized: "\(CNDate.short(info.displayDate)) · 每年", bundle: AppLocalization.bundle, locale: AppLocalization.locale)
-                     : CNDate.full(info.displayDate))
-                    .font(Theme.sans(12))
-                    .foregroundStyle(Theme.onPastel)
-                Spacer(minLength: 8)
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    if !info.isToday { CountLabel(info: info) }
-                    CountValue(info: info, size: 48)
-                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if !dynamicTypeSize.isAccessibilitySize {
-                FlatCover(style: photo)
-                    .frame(width: 112, height: 112)
+            Text(previewDate)
+                .font(Theme.sans(13, weight: .medium))
+                .foregroundStyle(Theme.onPastel)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                if !info.isToday { CountLabel(info: info) }
+                CountValue(info: info, size: 42)
             }
         }
-        .padding(16)
-        .accessibilityElement(children: .combine)
+        .padding(.trailing, dynamicTypeSize.isAccessibilitySize ? 0 : 104)
+        .padding(18)
+        .frame(maxWidth: .infinity, minHeight: 136, alignment: .leading)
+        .background {
+            if !dynamicTypeSize.isAccessibilitySize {
+                PostcardArtwork(style: photo)
+                    .overlay {
+                        LinearGradient(colors: [tint, tint.opacity(0.86), .clear],
+                                       startPoint: .leading, endPoint: .trailing)
+                    }
+            } else {
+                tint
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: [spokenTitle, previewDate, info.countdownText].joined(separator: ", ")))
     }
 
     private var focusDrag: some Gesture {

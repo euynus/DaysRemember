@@ -8,7 +8,7 @@ struct FeedSectionTitle: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
-                .font(Theme.sans(17, weight: .heavy, relativeTo: .headline))
+                .font(Theme.sans(17, weight: .semibold, relativeTo: .headline))
                 .foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
@@ -16,7 +16,6 @@ struct FeedSectionTitle: View {
                 .font(Theme.sans(12))
                 .foregroundStyle(Theme.muted)
         }
-        .padding(.horizontal, 4)
         .padding(.top, 6)
     }
 }

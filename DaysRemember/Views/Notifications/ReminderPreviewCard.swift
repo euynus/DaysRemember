@@ -12,10 +12,12 @@ struct ReminderPreviewCard: View {
     var body: some View {
         let next = NotificationManager.canDeliver(manager.authorizationStatus) ? manager.pendingReminders.first : nil
         let day = next?.dayID.flatMap { id in store.days.first { $0.id == id } }
-        return HStack(alignment: .top, spacing: 18) {
+        return HStack(alignment: .center, spacing: 14) {
             if let day, !dynamicTypeSize.isAccessibilitySize {
-                PhotoTile(day: day, flat: true, cornerRadius: 3, maximumPixelSize: 320)
-                    .frame(width: 80, height: 106)
+                CoverArt(day: day, photoCornerRadius: 14, maximumPixelSize: 256, decodesAsynchronously: true)
+                    .frame(width: 60, height: 60)
+                    .background(store.category(for: day).tint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 12) {
                 if next != nil {
@@ -24,7 +26,9 @@ struct ReminderPreviewCard: View {
                         .foregroundStyle(Theme.accent)
                 }
                 Text(next?.request.content.body ?? manager.scheduleSummary)
-                    .font(Theme.sans(19, weight: .medium))
+                    .font(Theme.serif(19))
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(Theme.ink)
                 if let next {
                     Text(next.date, format: reminderDateFormat)
@@ -35,14 +39,16 @@ struct ReminderPreviewCard: View {
                     Button("启用通知", systemImage: "bell") {
                         onEnable()
                     }
-                    .tint(Theme.accent)
+                    .buttonStyle(.borderedProminent)
+                    .tint(Theme.ink)
+                    .foregroundStyle(.white)
+                    .controlSize(.large)
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, 4)
-        .padding(.bottom, 22)
-        .overlay(alignment: .bottom) { RowDivider() }
+        .padding(18)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     private var reminderDateFormat: Date.FormatStyle {

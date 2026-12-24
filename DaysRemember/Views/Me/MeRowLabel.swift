@@ -1,26 +1,17 @@
 import SwiftUI
 
-/// Icon tile, title, optional value and a chevron.
+/// Title, optional value and a chevron. Long status messages wrap below the title.
 struct MeRowLabel: View {
     let title: String
-    let systemImage: String
-    let tint: Color
-    let ink: Color
     var value: String? = nil
     var valueColor = Theme.muted
     var showsChevron = true
     var trailingSymbol = "chevron.right"
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: systemImage)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(ink)
-                .frame(width: 32, height: 32)
-                .background(tint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .accessibilityHidden(true)
+        HStack(spacing: 8) {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) {
+                HStack(spacing: 8) {
                     rowTitle
                     Spacer(minLength: 0)
                     rowValue
@@ -40,7 +31,6 @@ struct MeRowLabel: View {
                     .accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, 12)
         .frame(minHeight: 54)
         .contentShape(Rectangle())
     }
@@ -54,7 +44,7 @@ struct MeRowLabel: View {
     @ViewBuilder private var rowValue: some View {
         if let value {
             Text(verbatim: value)
-                .font(Theme.sans(15))
+                .font(Theme.sans(13))
                 .foregroundStyle(valueColor)
         }
     }

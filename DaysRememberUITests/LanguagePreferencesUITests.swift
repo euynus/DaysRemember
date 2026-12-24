@@ -141,7 +141,8 @@ final class LanguagePreferencesUITests: XCTestCase {
         me.tap()
         let entry = app.buttons["settings.language"]
         XCTAssertTrue(entry.waitForExistence(timeout: 5))
-        for _ in 0..<4 where !entry.isHittable { app.swipeUp() }
+        // At larger sizes a partial row behind the tab bar can already report as hittable.
+        app.scrollUntilHittable(entry)
         assertHittableInsideApp(entry, in: app)
         entry.tap()
         XCTAssertTrue(app.buttons["language.done"].waitForExistence(timeout: 5))

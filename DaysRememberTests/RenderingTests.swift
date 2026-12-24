@@ -245,6 +245,7 @@ final class RenderingTests: XCTestCase {
         let plugins = try XCTUnwrap(Bundle.main.builtInPlugInsURL)
         let widget = try XCTUnwrap(Bundle(url: plugins.appendingPathComponent("DaysRememberWidget.appex")))
         for bundle in [Bundle.main, widget] {
+            XCTAssertNotNil(UIImage(named: "WestLake", in: bundle, compatibleWith: nil))
             for style in PhotoStyle.allCases {
                 XCTAssertNotNil(UIImage(named: style.assetName, in: bundle, compatibleWith: nil),
                                 "\(style.assetName) in \(bundle.bundleURL.lastPathComponent)")
@@ -367,7 +368,8 @@ final class RenderingTests: XCTestCase {
                 let content = VStack(alignment: .leading, spacing: 24) {
                     HeroDayCard(day: upcoming)
                     HeroDayCard(day: day, milestone: Milestone.next(after: day.date, today: today))
-                    BentoDayCard(day: day)
+                    DayListRow(day: day)
+                    DayListRow(day: upcoming, monthly: true)
                     CategoryTile(category: category, coverDay: day, count: 12_345, onEdit: {})
                 }
                 .environment(store)

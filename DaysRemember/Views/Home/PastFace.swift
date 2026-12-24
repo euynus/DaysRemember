@@ -27,7 +27,7 @@ struct PastFace: View {
             let rest = days.filter { $0.id != milestones.first?.0.id }
             if !rest.isEmpty {
                 FeedSectionTitle(title: String(localized: "走过的日子", bundle: AppLocalization.bundle, locale: AppLocalization.locale), count: rest.count)
-                DayGrid(days: rest, onOpen: onOpen)
+                DayList(days: rest, onOpen: onOpen)
             }
         }
     }

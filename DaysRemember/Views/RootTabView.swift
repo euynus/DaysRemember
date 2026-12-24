@@ -190,7 +190,7 @@ struct RootTabView: View {
     @ViewBuilder
     private var content: some View {
         TabView(selection: $tab) {
-            Tab("日子", systemImage: "square.grid.2x2", value: AppTab.home) { homeStack }
+            Tab("日子", systemImage: "rectangle.portrait.on.rectangle.portrait", value: AppTab.home) { homeStack }
             Tab("日历", systemImage: "calendar", value: AppTab.calendar) { calendarStack }
             Tab("我的", systemImage: "person.crop.circle", value: AppTab.me) { meStack }
         }
